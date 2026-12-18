@@ -6,6 +6,10 @@ const THEME_AVATAR_FIELD = "avatars_json";
 const THEME_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
+// 球星照编辑入口密码（纯前端防误触/藏入口；强鉴权仍依赖 Komari 后台登录会话）
+const AVATAR_UNLOCK_PIN = "9527";
+const AVATAR_UNLOCK_SESSION_KEY = "komari_nba_avatar_unlocked_v1";
+
 const PLAYER_AVATARS = {};
 
 const REGION_NAMES = {
@@ -49,6 +53,44 @@ function loadCardPrefs() {
 }
 function saveCardPrefs() {
   localStorage.setItem(PREF_KEY, JSON.stringify(state.cardPrefs));
+}
+
+function isAvatarUnlocked() {
+  try { return sessionStorage.getItem(AVATAR_UNLOCK_SESSION_KEY) === "1"; } catch { return false; }
+}
+
+function setAvatarUnlocked(unlocked) {
+  try {
+    if (unlocked) sessionStorage.setItem(AVATAR_UNLOCK_SESSION_KEY, "1");
+    else sessionStorage.removeItem(AVATAR_UNLOCK_SESSION_KEY);
+  } catch {}
+}
+
+async function sha256Hex(text) {
+  if (!window.crypto?.subtle) return String(text);
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+let expectedPinHashPromise = null;
+function getExpectedPinHash() {
+  if (!expectedPinHashPromise) expectedPinHashPromise = sha256Hex(AVATAR_UNLOCK_PIN);
+  return expectedPinHashPromise;
+}
+
+async function ensureAvatarUnlocked() {
+  if (isAvatarUnlocked()) return true;
+  const input = window.prompt("球星照编辑已锁定，请输入管理密码（当前会话有效）：");
+  if (input === null) return false;
+  const [inHash, expHash] = await Promise.all([sha256Hex(input.trim()), getExpectedPinHash()]);
+  if (inHash !== expHash) {
+    window.alert("密码错误，无法修改球星照。");
+    return false;
+  }
+  setAvatarUnlocked(true);
+  syncAvatarControlsUi();
+  if (!state.detail.uuid) renderSquad();
+  return true;
 }
 
 const state = {
@@ -128,7 +170,6 @@ function injectStyles() {
       color: var(--nba-text) !important;
     }
 
-    /* 详情页激活时隐藏宿主首页外壳，背景铺满不留黑边 */
     body.nba-detail-mode {
       display: flex;
       flex-direction: column;
@@ -146,7 +187,6 @@ function injectStyles() {
       display: none !important;
     }
 
-    /* 压缩头部 KPI：2 行紧凑排列（首发阵容+累计流量 / 实时上行+实时下行） */
     #kpi-grid {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -168,7 +208,6 @@ function injectStyles() {
     .kpi .val { font-size: 15px !important; font-weight: 800 !important; white-space: nowrap; }
     .kpi .sub { display: none !important; }
 
-    /* 到期提醒标红 */
     #expiry-banner.show {
       display: flex !important;
       align-items: center !important;
@@ -189,7 +228,6 @@ function injectStyles() {
       font-weight: 800 !important;
     }
 
-    /* 电脑端一行 4 张卡 + 底边严格对齐 + 压缩总高度 */
     #squad-grid {
       display: grid !important;
       grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -254,7 +292,6 @@ function injectStyles() {
     }
     body:not(.light) .nba-node-reg { color: #fbbf24; }
 
-    /* 4 列紧凑资源条，保留 CPU/内存/存储/负载 全部元素并显著缩短卡高 */
     .res-grid {
       display: grid !important;
       grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -278,7 +315,6 @@ function injectStyles() {
     }
     .r-bar { height: 3px !important; margin-top: 3px !important; }
 
-    /* 实时上下行不撑开 */
     .net-row {
       display: flex !important;
       align-items: center !important;
@@ -377,7 +413,7 @@ function injectStyles() {
     }
     .nc-foot .due-urgent-text { color: #ef4444 !important; font-weight: 800 !important; }
 
-    /* ===== 节点整页详情视图（占满全屏不留黑边） ===== */
+    /* ===== 节点整页详情视图 ===== */
     #nba-detail-page {
       display: none;
       flex: 1 1 auto;
@@ -971,6 +1007,8 @@ function renderSquad() {
   if (!grid) return;
   if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的球星节点</div>`; return; }
 
+  const unlocked = isAvatarUnlocked();
+
   grid.innerHTML = list.map((n, idx) => {
     const live = state.liveMap[n.uuid];
     const online = Boolean(live);
@@ -1049,13 +1087,17 @@ function renderSquad() {
         </g>
       `;
 
+    const editBtnHtml = unlocked
+      ? `<button class="btn" type="button" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:var(--nba-surface-2);color:var(--nba-text);border-color:var(--nba-border);" title="登录后保存并同步到 Komari 主题设置">球星照</button>`
+      : "";
+
     return `
       <article class="node-card ${online ? "online" : "offline"} ${isUrgent ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
           <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
           <div style="display:flex;gap:4px;align-items:center;">
             <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#059669" : "#64748b"};color:#ffffff;">${online ? "首发" : "替补"}</span>
-            <button class="btn" type="button" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:var(--nba-surface-2);color:var(--nba-text);border-color:var(--nba-border);" title="登录后保存并同步到 Komari 主题设置">球星照</button>
+            ${editBtnHtml}
           </div>
         </div>
 
@@ -1173,6 +1215,7 @@ function renderSquad() {
 }
 
 async function promptNodeAvatar(uuid) {
+  if (!(await ensureAvatarUnlocked())) return;
   const node = state.nodes.find((n) => n.uuid === uuid);
   if (!node) return;
   const current = state.cardPrefs[uuid]?.avatar || "";
@@ -1199,46 +1242,78 @@ async function promptNodeAvatar(uuid) {
   }
 }
 
-function ensureAvatarBackupButton() {
-  const actions = document.querySelector(".topbar .actions");
-  if (!actions || document.getElementById("btn-avatar-io")) return;
-  const btn = document.createElement("button");
-  btn.className = "btn";
-  btn.type = "button";
-  btn.id = "btn-avatar-io";
-  btn.textContent = "卡面备份";
-  btn.onclick = async () => {
-    const exported = JSON.stringify(buildAvatarMapFromPrefs(state.cardPrefs), null, 2);
-    const next = window.prompt(
-      "跨设备同步卡面 JSON（复制后可贴入 Komari 后台主题设置，或粘贴导入覆盖）：",
-      exported
-    );
-    if (next === null) return;
-    try {
-      const parsed = JSON.parse(next);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("格式无效");
-      const cleaned = {};
-      for (const [k, v] of Object.entries(parsed)) {
-        const url = typeof v === "string" ? v.trim() : String(v?.avatar || "").trim();
-        if (isSafeAvatarUrl(url)) cleaned[k] = { ...(state.cardPrefs[k] || {}), avatar: url };
-      }
-      state.cardPrefs = cleaned;
-      saveCardPrefs();
-      if (!state.detail.uuid) renderSquad();
-      try {
-        await commitAvatarsToKomariTheme();
-        setWsStatus("on", "已同步卡面备份到 Komari 主题设置");
-      } catch (err) {
-        window.alert(`本地已导入，但后台同步失败：${err.message || err}`);
-      }
-    } catch {
-      window.alert("JSON 格式不正确，未导入。");
-    }
-  };
-  actions.insertBefore(btn, actions.firstChild);
+function syncAvatarControlsUi() {
+  const unlocked = isAvatarUnlocked();
+  const lockBtn = document.getElementById("btn-avatar-lock");
+  const ioBtn = document.getElementById("btn-avatar-io");
+  if (lockBtn) lockBtn.textContent = unlocked ? "锁定改照" : "解锁改照";
+  if (ioBtn) ioBtn.style.display = unlocked ? "" : "none";
 }
 
-/* ===== 整页详情视图（独立于机器列表） ===== */
+function ensureAvatarBackupButton() {
+  const actions = document.querySelector(".topbar .actions");
+  if (!actions) return;
+
+  if (!document.getElementById("btn-avatar-lock")) {
+    const lockBtn = document.createElement("button");
+    lockBtn.className = "btn";
+    lockBtn.type = "button";
+    lockBtn.id = "btn-avatar-lock";
+    lockBtn.onclick = async () => {
+      if (isAvatarUnlocked()) {
+        setAvatarUnlocked(false);
+        syncAvatarControlsUi();
+        if (!state.detail.uuid) renderSquad();
+        setWsStatus("on", "已锁定球星照编辑入口");
+        return;
+      }
+      await ensureAvatarUnlocked();
+    };
+    actions.insertBefore(lockBtn, actions.firstChild);
+  }
+
+  if (!document.getElementById("btn-avatar-io")) {
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.type = "button";
+    btn.id = "btn-avatar-io";
+    btn.textContent = "卡面备份";
+    btn.onclick = async () => {
+      if (!(await ensureAvatarUnlocked())) return;
+      const exported = JSON.stringify(buildAvatarMapFromPrefs(state.cardPrefs), null, 2);
+      const next = window.prompt(
+        "跨设备同步卡面 JSON（复制后可贴入 Komari 后台主题设置，或粘贴导入覆盖）：",
+        exported
+      );
+      if (next === null) return;
+      try {
+        const parsed = JSON.parse(next);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("格式无效");
+        const cleaned = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          const url = typeof v === "string" ? v.trim() : String(v?.avatar || "").trim();
+          if (isSafeAvatarUrl(url)) cleaned[k] = { ...(state.cardPrefs[k] || {}), avatar: url };
+        }
+        state.cardPrefs = cleaned;
+        saveCardPrefs();
+        if (!state.detail.uuid) renderSquad();
+        try {
+          await commitAvatarsToKomariTheme();
+          setWsStatus("on", "已同步卡面备份到 Komari 主题设置");
+        } catch (err) {
+          window.alert(`本地已导入，但后台同步失败：${err.message || err}`);
+        }
+      } catch {
+        window.alert("JSON 格式不正确，未导入。");
+      }
+    };
+    actions.insertBefore(btn, document.getElementById("btn-avatar-lock").nextSibling);
+  }
+
+  syncAvatarControlsUi();
+}
+
+/* ===== 整页详情视图 ===== */
 function ensureDetailPageEl() {
   let page = document.getElementById("nba-detail-page");
   if (page) return page;
