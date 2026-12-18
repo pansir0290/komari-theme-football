@@ -14,34 +14,61 @@
       --text: #f3f6fa;
       --muted: #8e99ab;
       --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.16);
       --ok: #22c55e;
       --warn: #eab308;
       --bad: #ef4444;
       --info: #38bdf8;
+      --pitch-line: rgba(34, 197, 94, 0.06);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     }
+
+    body.light {
+      --bg: #f3f5f8;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --panel-3: #eef2f7;
+      --border: rgba(15, 23, 42, 0.11);
+      --text: #0f172a;
+      --muted: #5b687c;
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.12);
+      --ok: #16a34a;
+      --warn: #ca8a04;
+      --bad: #dc2626;
+      --info: #0284c7;
+      --pitch-line: rgba(22, 163, 74, 0.06);
+      --shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
+    }
+
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; min-height: 100%;
-      background: var(--bg) !important;
+      background:
+        radial-gradient(circle at 85% 0%, var(--pitch-line), transparent 45%),
+        var(--bg) !important;
       color: var(--text) !important;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
     }
-    .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 20px; }
+
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 20px 36px; }
 
     /* 顶栏 */
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 12px; margin-bottom: 14px;
+      gap: 12px; margin-bottom: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand-badge {
       background: var(--accent); color: #111; font-weight: 900;
-      padding: 4px 10px; border-radius: 6px; font-size: 13px; letter-spacing: 0.5px;
+      padding: 5px 11px; border-radius: 7px; font-size: 13px; letter-spacing: 0.6px;
+      display: inline-flex; align-items: center; gap: 6px;
     }
     .brand-sub { color: var(--muted); font-size: 12px; }
     .ws-dot {
       display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-      background: var(--warn); margin-right: 4px; vertical-align: middle;
+      background: var(--warn); margin-right: 5px; vertical-align: middle;
     }
     .ws-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
     .ws-dot.off { background: var(--bad); }
@@ -52,23 +79,37 @@
       border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 12px; font-size: 13px; text-decoration: none; cursor: pointer;
     }
-    .btn:hover { border-color: rgba(245, 158, 11, 0.5); }
+    .btn:hover { border-color: var(--accent); }
     .btn.primary {
       background: var(--accent) !important; color: #111 !important;
       border-color: transparent; font-weight: 700;
     }
-    .search { width: 210px; outline: none; }
+    .search { width: 205px; outline: none; }
 
-    /* 大区 Tab & KPI */
+    /* 10天内到期预警横幅 */
+    .alert-banner {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
+      cursor: pointer;
+    }
+    .alert-banner.show { display: flex; }
+    .alert-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+    .alert-pill {
+      background: var(--bad); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    }
+    .alert-names { color: var(--text); font-weight: 600; font-size: 12px; }
+
+    /* 地区分类 Tab & KPI */
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .tab {
       background: var(--panel) !important; border: 1px solid var(--border);
-      color: var(--muted) !important; padding: 6px 14px; border-radius: 999px;
+      color: var(--muted) !important; padding: 6px 13px; border-radius: 999px;
       font-size: 12px; cursor: pointer;
     }
     .tab.active {
-      background: rgba(245, 158, 11, 0.16) !important;
-      color: var(--accent) !important; border-color: rgba(245, 158, 11, 0.55); font-weight: 700;
+      background: var(--accent-soft) !important; color: var(--accent) !important;
+      border-color: var(--accent); font-weight: 800;
     }
 
     .kpi-grid {
@@ -77,7 +118,7 @@
     }
     .kpi {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px 14px;
+      border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
     }
     .kpi .label { font-size: 11px; color: var(--muted); }
     .kpi .val { font-size: 20px; font-weight: 800; margin-top: 3px; }
@@ -87,7 +128,7 @@
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 10px; margin-bottom: 14px;
     }
-    .filters { display: flex; gap: 6px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       background: var(--panel) !important; border: 1px solid var(--border);
       color: var(--muted) !important; padding: 5px 11px; border-radius: 7px;
@@ -98,36 +139,65 @@
       border-color: transparent; font-weight: 700;
     }
 
-    /* 节点卡片网格（图一信息 + 深色球星卡风格） */
+    /* 足球球探卡网格 */
     .squad-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); gap: 14px;
     }
     .node-card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      position: relative;
+      background:
+        linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, transparent 90px),
+        var(--panel);
+      border: 1px solid var(--border); border-radius: 16px;
       padding: 13px; display: flex; flex-direction: column; gap: 9px;
       cursor: pointer; transition: border-color .15s ease, transform .15s ease;
+      box-shadow: var(--shadow); overflow: hidden;
     }
-    .node-card:hover { border-color: rgba(245, 158, 11, 0.55); transform: translateY(-2px); }
-    .node-card.offline { opacity: 0.65; }
+    .node-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .node-card.expiring { border-color: rgba(239, 68, 68, 0.7); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), var(--shadow); }
+    .node-card.offline { opacity: 0.68; }
 
     .nc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .nc-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .nc-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .ovr-badge {
+      background: linear-gradient(135deg, #fbbf24, #b45309); color: #111;
+      font-weight: 900; font-size: 11px; padding: 3px 7px; border-radius: 6px; flex-shrink: 0;
+    }
     .nc-region {
-      background: var(--panel-3); color: var(--accent); font-weight: 800;
+      background: var(--panel-3); color: var(--text); font-weight: 700;
       font-size: 11px; padding: 3px 6px; border-radius: 5px; flex-shrink: 0;
     }
-    .nc-name {
-      font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .nc-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nc-badges { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .due-tag {
+      font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+      background: var(--panel-3); color: var(--accent); border: 1px solid rgba(245, 158, 11, 0.35);
     }
+    .due-tag.urgent {
+      background: rgba(239, 68, 68, 0.18); color: var(--bad); border-color: rgba(239, 68, 68, 0.55);
+      animation: pulseDue 1.6s infinite;
+    }
+    .due-tag.soon { background: rgba(234, 179, 8, 0.16); color: var(--warn); border-color: rgba(234, 179, 8, 0.45); }
+    @keyframes pulseDue { 0%,100%{opacity:1} 50%{opacity:.55} }
+
     .nc-status {
-      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
       background: rgba(34, 197, 94, 0.14); color: var(--ok); border: 1px solid rgba(34, 197, 94, 0.35);
     }
-    .nc-status.off {
-      background: rgba(239, 68, 68, 0.14); color: var(--bad); border-color: rgba(239, 68, 68, 0.35);
-    }
+    .nc-status.off { background: rgba(239, 68, 68, 0.14); color: var(--bad); border-color: rgba(239, 68, 68, 0.35); }
 
-    /* 四宫格资源条：CPU/内存/存储/负载 */
+    /* 球衣剪影 + 阵容条 */
+    .pitch-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 10px; font-size: 11px;
+    }
+    .pitch-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .jersey-mini { width: 24px; height: 24px; flex-shrink: 0; }
+    .pitch-pos { font-weight: 800; color: var(--accent); }
+    .pitch-cpu { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     .res-grid {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
       padding: 8px 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
@@ -135,103 +205,99 @@
     .res-item .r-top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
     .res-item .r-top span { color: var(--muted); }
     .res-item .r-top b { font-weight: 800; }
-    .r-bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .r-bar { height: 4px; background: rgba(128, 128, 128, 0.2); border-radius: 999px; overflow: hidden; }
     .r-bar i { display: block; height: 100%; border-radius: 999px; }
 
-    /* 网速 + 连接数 */
     .net-row {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 7px 10px; display: flex; justify-content: space-between; align-items: center;
-      font-size: 12px; gap: 8px;
+      padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px;
     }
     .net-speeds { display: flex; gap: 12px; font-weight: 700; }
     .up { color: var(--ok); }
     .down { color: var(--info); }
-    .conn { color: var(--muted); font-size: 11px; text-align: right; }
+    .conn { color: var(--muted); font-size: 11px; }
     .conn b { color: var(--text); }
 
-    /* 流量消耗条 */
     .traf-box {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
       padding: 7px 10px; font-size: 11px;
     }
     .traf-top { display: flex; justify-content: space-between; margin-bottom: 5px; }
     .traf-blocks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; }
-    .traf-blocks i { height: 6px; border-radius: 2px; background: rgba(255,255,255,0.08); display: block; }
+    .traf-blocks i { height: 6px; border-radius: 2px; background: rgba(128, 128, 128, 0.2); display: block; }
     .traf-blocks i.on { background: var(--accent); }
 
-    /* 三网 Ping 行 */
     .ping-list { display: flex; flex-direction: column; gap: 5px; }
     .ping-row {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 5px 9px; display: grid; grid-template-columns: 78px 66px 46px 1fr;
+      padding: 5px 9px; display: grid; grid-template-columns: 78px 66px 48px 1fr;
       align-items: center; gap: 6px; font-size: 11px;
     }
     .ping-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ping-ms { font-weight: 800; color: var(--text); text-align: right; }
+    .ping-ms { font-weight: 800; text-align: right; }
     .ping-loss { font-weight: 700; text-align: right; }
     .blocks { display: flex; gap: 2px; justify-content: flex-end; }
-    .blocks i { width: 7px; height: 9px; border-radius: 2px; display: block; background: rgba(255,255,255,0.08); }
+    .blocks i { width: 7px; height: 9px; border-radius: 2px; display: block; background: rgba(128, 128, 128, 0.2); }
     .blocks i.g { background: var(--ok); }
     .blocks i.y { background: var(--warn); }
     .blocks i.r { background: var(--bad); }
 
-    /* 底部配置/到期/续费 */
     .nc-foot {
       display: flex; justify-content: space-between; align-items: center;
       font-size: 11px; color: var(--muted); padding-top: 2px;
     }
     .nc-foot b { color: var(--accent); }
 
-    /* 详情弹窗（整合图 2-4） */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); display: none;
-      align-items: center; justify-content: center; padding: 14px; z-index: 60;
+    /* 全屏详情页视图（替代弹窗） */
+    .detail-view { display: none; }
+    .detail-view.active { display: block; }
+    .home-view.hidden { display: none; }
+
+    .detail-nav {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
     }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: min(1140px, 100%); max-height: 92vh; overflow: auto;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px 20px;
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
-    .modal-head {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 12px;
+    .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .swipe-hint { font-size: 12px; color: var(--muted); }
+    .swipe-indicator {
+      position: fixed; left: 0; top: 50%; transform: translate(-100%, -50%);
+      width: 42px; height: 84px; border-radius: 0 42px 42px 0;
+      background: var(--accent); color: #111; display: grid; place-items: center;
+      font-weight: 900; font-size: 18px; z-index: 80; transition: transform .08s linear;
+      pointer-events: none; box-shadow: var(--shadow);
     }
-    .modal-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
     .d-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .d-tab-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .d-tab, .h-btn {
-      background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
       padding: 6px 13px; border-radius: 8px; font-size: 12px; cursor: pointer;
     }
-    .d-tab.active, .h-btn.active {
-      background: var(--accent); color: #111; border-color: transparent; font-weight: 800;
-    }
+    .d-tab.active, .h-btn.active { background: var(--accent); color: #111; border-color: transparent; font-weight: 800; }
 
-    .d-kpis {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 10px; margin-bottom: 12px;
-    }
-    .d-kpi {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
-    }
+    .d-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .d-kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
     .d-kpi small { color: var(--muted); font-size: 11px; display: block; }
     .d-kpi strong { font-size: 18px; display: block; margin-top: 3px; }
 
     .chart-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px 14px; margin-bottom: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 15px; margin-bottom: 12px; box-shadow: var(--shadow);
     }
-    .chart-title { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
-    .chart-svg { width: 100%; height: 210px; display: block; }
+    .chart-title { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .chart-svg { width: 100%; height: 215px; display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 6px; }
     .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 
     .d-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 820px) { .d-grid-2 { grid-template-columns: 1fr; } }
     .info-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .info-table td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .info-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); }
     .info-table td:first-child { color: var(--muted); }
     .info-table td:last-child { text-align: right; font-weight: 700; }
 
@@ -239,53 +305,69 @@
   </style>
 </head>
 <body>
+  <div class="swipe-indicator" id="swipe-indicator">‹</div>
+
   <div class="wrap">
+    <!-- 顶栏（首页与详情页共用） -->
     <div class="topbar">
       <div class="brand">
-        <span class="brand-badge">FOOTBALL MONITOR</span>
+        <span class="brand-badge">⚽ FOOTBALL MONITOR</span>
         <span class="brand-sub"><i class="ws-dot" id="ws-dot"></i><span id="sync-status">正在连接实时数据...</span></span>
       </div>
       <div class="actions">
-        <input class="search" id="search-input" placeholder="搜索节点 / 地区 / CPU..." />
-        <button class="btn" id="btn-refresh">立即刷新</button>
+        <button class="btn" id="btn-theme">☀️ Lighting</button>
         <a class="btn primary" href="/admin">进入后台</a>
       </div>
     </div>
 
-    <div class="tabs" id="region-tabs"></div>
-    <div class="kpi-grid" id="kpi-grid"></div>
-
-    <div class="toolbar">
-      <div class="filters" id="status-filters">
-        <button class="chip active" data-status="all">全部</button>
-        <button class="chip" data-status="online">在线</button>
-        <button class="chip" data-status="offline">离线</button>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span style="font-size:12px;color:var(--muted);">排序：</span>
-        <select id="sort-select" style="width:auto;padding:5px 10px;">
-          <option value="online">在线优先</option>
-          <option value="name">节点名称</option>
-          <option value="cpu">CPU 占用</option>
-          <option value="mem">内存总量</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="squad-grid" id="squad-grid">
-      <div class="empty">正在调取服务器数据...</div>
-    </div>
-  </div>
-
-  <!-- 节点详情弹窗 -->
-  <div class="modal-backdrop" id="detail-modal">
-    <div class="modal">
-      <div class="modal-head">
-        <div>
-          <h2 id="modal-title" style="margin:0;font-size:18px;">节点详情</h2>
-          <div class="modal-meta" id="modal-meta"></div>
+    <!-- 首页视图 -->
+    <main class="home-view" id="home-view">
+      <div class="alert-banner" id="expiry-banner" title="点击筛选 10 天内即将到期的节点">
+        <div class="alert-left">
+          <span class="alert-pill" id="expiry-count">0 台即将到期</span>
+          <span class="alert-names" id="expiry-names"></span>
         </div>
-        <button class="btn" id="modal-close">关闭</button>
+        <span style="font-size:12px;font-weight:700;color:var(--bad);">点击查看到期阵容 →</span>
+      </div>
+
+      <div class="tabs" id="region-tabs"></div>
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="toolbar">
+        <div class="filters" id="status-filters">
+          <button class="chip active" data-status="all">全部</button>
+          <button class="chip" data-status="online">在线</button>
+          <button class="chip" data-status="offline">离线</button>
+          <button class="chip" data-status="expiring">10天内到期</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input class="search" id="search-input" placeholder="搜索节点 / 地区 / CPU..." />
+          <button class="btn" id="btn-refresh">立即刷新</button>
+          <select id="sort-select" style="width:auto;padding:6px 10px;">
+            <option value="due">到期优先</option>
+            <option value="online">在线优先</option>
+            <option value="name">节点名称</option>
+            <option value="cpu">CPU 占用</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="squad-grid" id="squad-grid">
+        <div class="empty">正在调取服务器数据...</div>
+      </div>
+    </main>
+
+    <!-- 全屏详情页视图 -->
+    <section class="detail-view" id="detail-view">
+      <div class="detail-nav">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button class="back-btn" id="btn-back">← 返回首页</button>
+          <div>
+            <h2 id="detail-title" style="margin:0;font-size:18px;">节点详情</h2>
+            <div class="brand-sub" id="detail-meta"></div>
+          </div>
+        </div>
+        <span class="swipe-hint">手机可从屏幕左边缘向右滑动返回</span>
       </div>
 
       <div class="d-tabs">
@@ -302,8 +384,8 @@
         </div>
       </div>
 
-      <div id="modal-body"></div>
-    </div>
+      <div id="detail-body"></div>
+    </section>
   </div>
 
   <script src="script.js"></script>
