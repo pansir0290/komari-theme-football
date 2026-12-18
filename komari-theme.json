@@ -1,8 +1,21 @@
 {
-  "name": "Football Monitor",
-  "short": "FootballTheme",
-  "description": "Minimalist football card theme for Komari",
-  "version": "1.0.0",
-  "author": "YourName",
-  "preview": "preview.png"
+  "name": "NBA 节点球星卡监控",
+  "short": "komari-theme-football",
+  "description": "NBA 球星卡风格监控主题，支持通过后台主题设置同步球星照",
+  "version": "1.1.0",
+  "author": "pansir0290",
+  "url": "https://github.com/pansir0290/komari-theme-football",
+  "preview": "preview.png",
+  "configuration": {
+    "type": "managed",
+    "data": [
+      {
+        "name": "球星照配置 (JSON)",
+        "key": "avatars_json",
+        "type": "textarea",
+        "default": "{}",
+        "help": "格式：{\"节点UUID\":\"https://图片直链\"}，也可以直接点首页右上角「卡面备份」复制 JSON 粘到这里保存"
+      }
+    ]
+  }
 }
