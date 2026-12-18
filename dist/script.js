@@ -266,7 +266,7 @@ async function syncRemoteAvatars({ rerender = false } = {}) {
 
 async function commitAvatarToGithub(uuid, avatarUrl, retry = true) {
   const token = getGithubPat();
-  if (!token) throw new Error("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");
+  if (!token) throw new Error("");
 
   const apiUrl = `https://api.github.com/repos/${GH_AVATAR_CONFIG.owner}/${GH_AVATAR_CONFIG.repo}/contents/${GH_AVATAR_CONFIG.path}`;
 
