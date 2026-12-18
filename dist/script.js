@@ -80,6 +80,9 @@ function injectStyles() {
   const style = document.createElement("style");
   style.id = "nba-compact-style";
   style.textContent = `
+    html, body {
+      min-height: 100%;
+    }
     body {
       --nba-bg: #0b101b;
       --nba-surface: #111827;
@@ -99,8 +102,8 @@ function injectStyles() {
       --nba-danger-bg: rgba(239, 68, 68, 0.16);
       --nba-danger-border: rgba(239, 68, 68, 0.65);
       --nba-danger-text: #fca5a5;
-      background: var(--nba-bg);
-      color: var(--nba-text);
+      background: var(--nba-bg) !important;
+      color: var(--nba-text) !important;
     }
     body.light {
       --nba-bg: #f3f5f8;
@@ -121,11 +124,17 @@ function injectStyles() {
       --nba-danger-bg: #fef2f2;
       --nba-danger-border: #ef4444;
       --nba-danger-text: #b91c1c;
-      background: var(--nba-bg);
-      color: var(--nba-text);
+      background: var(--nba-bg) !important;
+      color: var(--nba-text) !important;
     }
 
-    /* 详情页激活时隐藏宿主首页外壳，确保详情页内不含机器列表 */
+    /* 详情页激活时隐藏宿主首页外壳，背景铺满不留黑边 */
+    body.nba-detail-mode {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      background: var(--nba-bg) !important;
+    }
     body.nba-detail-mode .topbar ~ *:not(#nba-detail-page),
     body.nba-detail-mode #app,
     body.nba-detail-mode main,
@@ -137,7 +146,7 @@ function injectStyles() {
       display: none !important;
     }
 
-    /* 压缩头部 KPI：2 行紧凑排列（首发阵容+累计流量 / 实时上行+实时下行），去掉内存占用 */
+    /* 压缩头部 KPI：2 行紧凑排列（首发阵容+累计流量 / 实时上行+实时下行） */
     #kpi-grid {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -173,7 +182,6 @@ function injectStyles() {
       font-weight: 700 !important;
     }
 
-    /* 筛选按钮激活态 */
     [data-status].active, .filter-chip.active {
       background: var(--nba-accent) !important;
       color: var(--nba-accent-ink) !important;
@@ -181,19 +189,19 @@ function injectStyles() {
       font-weight: 800 !important;
     }
 
-    /* 首页卡片网格与底边严格对齐 */
+    /* 电脑端一行 4 张卡 + 底边严格对齐 + 压缩总高度 */
     #squad-grid {
       display: grid !important;
-      grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)) !important;
-      gap: 12px !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 10px !important;
       align-items: stretch !important;
     }
     .node-card {
       background: var(--nba-surface) !important;
       border: 1px solid var(--nba-border) !important;
       color: var(--nba-text) !important;
-      padding: 10px !important;
-      gap: 7px !important;
+      padding: 8px !important;
+      gap: 5px !important;
       border-radius: 12px !important;
       min-width: 0 !important;
       overflow: hidden !important;
@@ -220,14 +228,14 @@ function injectStyles() {
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 5px 8px;
+      padding: 4px 8px;
       border-radius: 8px;
       background: var(--nba-surface-2);
       border: 1px solid var(--nba-border);
       border-left: 3.5px solid var(--nba-accent);
     }
     .nba-node-name {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 900;
       color: var(--nba-text);
       white-space: nowrap;
@@ -236,68 +244,99 @@ function injectStyles() {
       min-width: 0;
     }
     .nba-node-reg {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 800;
-      padding: 1px 6px;
+      padding: 1px 5px;
       border-radius: 5px;
       background: rgba(245, 158, 11, 0.18);
       color: #d97706;
       flex-shrink: 0;
     }
-    body:not(.light) .nba-node-reg {
-      color: #fbbf24;
-    }
+    body:not(.light) .nba-node-reg { color: #fbbf24; }
 
+    /* 4 列紧凑资源条，保留 CPU/内存/存储/负载 全部元素并显著缩短卡高 */
     .res-grid {
-      gap: 5px !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 4px !important;
     }
     .res-item {
       background: var(--nba-subbox) !important;
       border: 1px solid var(--nba-border) !important;
-      padding: 5px 7px !important;
-      border-radius: 8px !important;
+      padding: 4px 5px !important;
+      border-radius: 7px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
     .r-top {
-      font-size: 10px !important;
-      gap: 4px !important;
+      font-size: 9.5px !important;
+      gap: 2px !important;
       white-space: nowrap !important;
       color: var(--nba-text) !important;
+      display: flex !important;
+      justify-content: space-between !important;
     }
+    .r-bar { height: 3px !important; margin-top: 3px !important; }
+
+    /* 实时上下行不撑开 */
+    .net-row {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 4px !important;
+      min-width: 0 !important;
+      font-size: 10px !important;
+      padding: 3px 6px !important;
+      border-radius: 7px;
+      background: var(--nba-subbox);
+      border: 1px solid var(--nba-border);
+    }
+    .net-speeds {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .net-speeds .up, .net-speeds .down, .conn {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+    }
+
     .traf-box {
       background: var(--nba-subbox) !important;
       border: 1px solid var(--nba-border) !important;
-      border-radius: 8px !important;
-      padding: 6px 8px !important;
+      border-radius: 7px !important;
+      padding: 4px 7px !important;
     }
     .traf-top {
       display: flex !important;
       justify-content: space-between !important;
       align-items: center !important;
       gap: 6px !important;
-      font-size: 10.5px !important;
+      font-size: 10px !important;
     }
     .traf-top > span:last-child {
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
-      max-width: 65%;
+      max-width: 68%;
     }
+    .traf-blocks { margin-top: 3px !important; height: 5px !important; }
+
     .ping-list {
       display: flex !important;
       flex-direction: column !important;
-      gap: 4px !important;
+      gap: 2.5px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
     .ping-row {
       display: grid !important;
-      grid-template-columns: minmax(0, 1fr) auto auto 72px !important;
+      grid-template-columns: minmax(0, 1fr) auto auto 64px !important;
       align-items: center !important;
-      gap: 5px !important;
-      font-size: 10.5px !important;
+      gap: 4px !important;
+      font-size: 10px !important;
       min-width: 0 !important;
       overflow: hidden !important;
       color: var(--nba-text) !important;
@@ -310,16 +349,16 @@ function injectStyles() {
     .ping-row .blocks {
       display: grid !important;
       grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
-      gap: 1.5px !important;
-      width: 72px !important;
+      gap: 1px !important;
+      width: 64px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
     .ping-row .blocks i {
       display: block !important;
       width: 100% !important;
-      height: 8px !important;
-      border-radius: 1.5px !important;
+      height: 7px !important;
+      border-radius: 1px !important;
       background: rgba(148, 163, 184, 0.28) !important;
     }
     .ping-row .blocks i.g { background: #22c55e !important; }
@@ -329,26 +368,28 @@ function injectStyles() {
       margin-top: auto !important;
       color: var(--nba-muted) !important;
       border-top: 1px solid var(--nba-border) !important;
-      padding-top: 6px !important;
+      padding-top: 5px !important;
       display: flex !important;
       justify-content: space-between !important;
       align-items: center !important;
       gap: 6px !important;
-      font-size: 10.5px !important;
+      font-size: 10px !important;
     }
-    .nc-foot .due-urgent-text {
-      color: #ef4444 !important;
-      font-weight: 800 !important;
-    }
+    .nc-foot .due-urgent-text { color: #ef4444 !important; font-weight: 800 !important; }
 
-    /* ===== 节点整页详情视图（左右下沿对齐） ===== */
+    /* ===== 节点整页详情视图（占满全屏不留黑边） ===== */
     #nba-detail-page {
       display: none;
+      flex: 1 1 auto;
       flex-direction: column;
       gap: 12px;
-      padding: 12px 16px 36px;
+      padding: 12px 16px 24px;
+      width: 100%;
       max-width: 1400px;
+      min-height: calc(100dvh - 56px);
+      box-sizing: border-box;
       margin: 0 auto;
+      background: var(--nba-bg);
     }
     #nba-detail-page.active { display: flex !important; }
     .dp-head {
@@ -384,6 +425,7 @@ function injectStyles() {
     .dp-kpi .k-val { font-size: 20px; font-weight: 800; color: var(--nba-text); }
     .dp-kpi .k-sub { font-size: 11px; color: var(--nba-muted); }
     .dp-layout {
+      flex: 1 1 auto;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 310px;
       gap: 12px;
@@ -391,7 +433,7 @@ function injectStyles() {
     }
     .dp-main, .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: 100%; }
     .dp-main > .dp-panel { flex: 1 1 auto; display: flex; flex-direction: column; }
-    .dp-main > .dp-panel .dp-chart-wrap { flex: 1 1 auto; min-height: 280px; }
+    .dp-main > .dp-panel .dp-chart-wrap { flex: 1 1 auto; min-height: 320px; }
     .dp-side > .dp-panel:last-child { flex: 1 1 auto; }
     .dp-panel {
       padding: 14px; border-radius: 14px;
@@ -402,8 +444,8 @@ function injectStyles() {
       gap: 8px; margin-bottom: 10px;
     }
     .dp-panel-title { font-size: 14px; font-weight: 800; color: var(--nba-text); margin: 0; }
-    .dp-chart-wrap { position: relative; width: 100%; height: 280px; user-select: none; }
-    .dp-chart-wrap.sm { height: 210px; flex: 0 0 auto !important; }
+    .dp-chart-wrap { position: relative; width: 100%; height: 320px; user-select: none; }
+    .dp-chart-wrap.sm { height: 220px; flex: 0 0 auto !important; }
     .dp-chart-wrap canvas { display: block; width: 100%; height: 100%; }
     .dp-tooltip {
       position: absolute; pointer-events: none; display: none; z-index: 20;
@@ -445,6 +487,9 @@ function injectStyles() {
     }
     .dp-ping-table th { color: var(--nba-muted); font-weight: 700; }
 
+    @media (max-width: 1279px) and (min-width: 769px) {
+      #squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    }
     @media (max-width: 980px) {
       .dp-layout { grid-template-columns: 1fr; align-items: start; }
       .dp-main, .dp-side { height: auto; }
@@ -452,7 +497,8 @@ function injectStyles() {
     @media (max-width: 768px) {
       #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
-      #nba-detail-page { padding: 10px 10px 28px; }
+      .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      #nba-detail-page { padding: 10px 10px 16px; min-height: calc(100dvh - 52px); }
     }
   `;
   document.head.appendChild(style);
@@ -1018,8 +1064,8 @@ function renderSquad() {
           <span class="nba-node-reg">${esc(regionCode)} · ${pos}</span>
         </div>
 
-        <div style="position:relative;padding:0 4px;">
-          <svg viewBox="0 0 280 360" style="width:100%;max-height:230px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 6px 12px ${skin.glow});">
+        <div style="position:relative;padding:0 2px;">
+          <svg viewBox="0 0 280 360" style="width:100%;max-height:186px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 5px 10px ${skin.glow});">
             <defs>
               <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
               <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1062,35 +1108,35 @@ function renderSquad() {
             </g>
           </svg>
 
-          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:3px;font-size:8.5px;font-weight:800;color:#f8fafc;">
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${n.cpu_cores || 0}C</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${memGb}G</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${diskGb}G</span>
+          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:2px;font-size:8px;font-weight:800;color:#f8fafc;">
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${n.cpu_cores || 0}C</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${memGb}G</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${diskGb}G</span>
           </div>
 
-          <div style="display:flex;justify-content:center;gap:4px;margin-top:3px;font-size:9px;font-weight:700;">
-            <span style="background:var(--nba-surface-2);color:var(--nba-text);border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${esc(regionCode)}</span>
-            <span style="background:var(--nba-surface-2);color:#0284c7;border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${archShort}</span>
-            <span style="background:var(--nba-surface-2);color:#d97706;border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${osShort}</span>
+          <div style="display:flex;justify-content:center;gap:4px;margin-top:2px;font-size:8.5px;font-weight:700;">
+            <span style="background:var(--nba-surface-2);color:var(--nba-text);border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${esc(regionCode)}</span>
+            <span style="background:var(--nba-surface-2);color:#0284c7;border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${archShort}</span>
+            <span style="background:var(--nba-surface-2);color:#d97706;border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${osShort}</span>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--nba-muted);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;color:var(--nba-muted);">
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(skin.label)} · ${esc(n.cpu_name || "未知")}</span>
           <span style="flex-shrink:0;">${priceText}</span>
         </div>
 
         <div class="res-grid">
           <div class="res-item">
-            <div class="r-top"><span>CPU</span><b>${cpu.toFixed(1)}%</b></div>
+            <div class="r-top"><span>CPU</span><b>${cpu.toFixed(0)}%</b></div>
             <div class="r-bar"><i style="width:${Math.min(100, cpu)}%;background:${barColor(cpu)}"></i></div>
           </div>
           <div class="res-item">
-            <div class="r-top"><span>内存</span><b>${mem.pct.toFixed(1)}%</b></div>
+            <div class="r-top"><span>内存</span><b>${mem.pct.toFixed(0)}%</b></div>
             <div class="r-bar"><i style="width:${Math.min(100, mem.pct)}%;background:${barColor(mem.pct)}"></i></div>
           </div>
           <div class="res-item">
-            <div class="r-top"><span>存储</span><b>${disk.pct.toFixed(1)}%</b></div>
+            <div class="r-top"><span>存储</span><b>${disk.pct.toFixed(0)}%</b></div>
             <div class="r-bar"><i style="width:${Math.min(100, disk.pct)}%;background:${barColor(disk.pct)}"></i></div>
           </div>
           <div class="res-item">
@@ -1104,7 +1150,7 @@ function renderSquad() {
             <span class="up">↑ ${fmtSpeed(live?.network?.up ?? 0)}</span>
             <span class="down">↓ ${fmtSpeed(live?.network?.down ?? 0)}</span>
           </div>
-          <div class="conn">TCP <b>${tcp}</b> / UDP <b>${udp}</b></div>
+          <div class="conn">TCP <b>${tcp}</b>/UDP <b>${udp}</b></div>
         </div>
 
         <div class="traf-box">
@@ -1271,7 +1317,7 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
 
   const rect = wrapEl.getBoundingClientRect();
   const width = Math.max(260, Math.floor(rect.width || 600));
-  const height = Math.max(180, Math.floor(rect.height || 280));
+  const height = Math.max(220, Math.floor(rect.height || 320));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = width * dpr;
   canvas.height = height * dpr;
