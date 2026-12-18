@@ -87,7 +87,6 @@ function injectStyles() {
       --nba-border: rgba(148, 163, 184, 0.2);
       --nba-text: #f1f5f9;
       --nba-muted: #94a3b8;
-      --nba-chip-bg: #172033;
       --nba-chip-hover: #f59e0b;
       --nba-accent: #f59e0b;
       --nba-accent-ink: #0f172a;
@@ -97,6 +96,9 @@ function injectStyles() {
       --nba-crosshair: rgba(253, 224, 71, 0.78);
       --nba-tip-bg: rgba(2, 6, 23, 0.95);
       --nba-tip-text: #f8fafc;
+      --nba-danger-bg: rgba(239, 68, 68, 0.16);
+      --nba-danger-border: rgba(239, 68, 68, 0.65);
+      --nba-danger-text: #fca5a5;
       background: var(--nba-bg);
       color: var(--nba-text);
     }
@@ -107,7 +109,6 @@ function injectStyles() {
       --nba-border: #e2e8f0;
       --nba-text: #0f172a;
       --nba-muted: #64748b;
-      --nba-chip-bg: #f1f5f9;
       --nba-chip-hover: #d97706;
       --nba-accent: #f59e0b;
       --nba-accent-ink: #0f172a;
@@ -117,30 +118,75 @@ function injectStyles() {
       --nba-crosshair: rgba(15, 23, 42, 0.55);
       --nba-tip-bg: #0f172a;
       --nba-tip-text: #f8fafc;
+      --nba-danger-bg: #fef2f2;
+      --nba-danger-border: #ef4444;
+      --nba-danger-text: #b91c1c;
       background: var(--nba-bg);
       color: var(--nba-text);
     }
 
-    /* ===== 首页网格与比例（参考图2多列紧凑布局） ===== */
+    /* 详情页激活时隐藏宿主首页外壳，确保详情页内不含机器列表 */
+    body.nba-detail-mode .topbar ~ *:not(#nba-detail-page),
+    body.nba-detail-mode #app,
+    body.nba-detail-mode main,
+    body.nba-detail-mode .container,
+    body.nba-detail-mode #squad-grid,
+    body.nba-detail-mode #region-tabs,
+    body.nba-detail-mode #kpi-grid,
+    body.nba-detail-mode #expiry-banner {
+      display: none !important;
+    }
+
+    /* 压缩头部 KPI：2 行紧凑排列（首发阵容+累计流量 / 实时上行+实时下行），去掉内存占用 */
     #kpi-grid {
       display: grid !important;
-      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-      gap: 10px !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
     }
     .kpi {
       background: var(--nba-surface) !important;
       border: 1px solid var(--nba-border) !important;
       color: var(--nba-text) !important;
-      border-radius: 12px !important;
-      padding: 10px 12px !important;
+      border-radius: 10px !important;
+      padding: 8px 12px !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: baseline !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
     }
-    .kpi .label, .kpi .sub { color: var(--nba-muted) !important; }
+    .kpi .label { color: var(--nba-muted) !important; font-size: 11.5px !important; white-space: nowrap; }
+    .kpi .val { font-size: 15px !important; font-weight: 800 !important; white-space: nowrap; }
+    .kpi .sub { display: none !important; }
 
+    /* 到期提醒标红 */
+    #expiry-banner.show {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      padding: 8px 12px !important;
+      border-radius: 10px !important;
+      background: var(--nba-danger-bg) !important;
+      border: 1px solid var(--nba-danger-border) !important;
+      color: var(--nba-danger-text) !important;
+      font-weight: 700 !important;
+    }
+
+    /* 筛选按钮激活态 */
+    [data-status].active, .filter-chip.active {
+      background: var(--nba-accent) !important;
+      color: var(--nba-accent-ink) !important;
+      border-color: var(--nba-accent) !important;
+      font-weight: 800 !important;
+    }
+
+    /* 首页卡片网格与底边严格对齐 */
     #squad-grid {
       display: grid !important;
       grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)) !important;
       gap: 12px !important;
-      align-items: start !important;
+      align-items: stretch !important;
     }
     .node-card {
       background: var(--nba-surface) !important;
@@ -152,12 +198,56 @@ function injectStyles() {
       min-width: 0 !important;
       overflow: hidden !important;
       cursor: pointer;
+      display: flex !important;
+      flex-direction: column !important;
+      height: 100% !important;
       transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .node-card.expiring {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35) !important;
     }
     .node-card:hover {
       border-color: var(--nba-accent) !important;
       transform: translateY(-1px);
     }
+    .due-tag.urgent {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+    }
+    .nba-node-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--nba-surface-2);
+      border: 1px solid var(--nba-border);
+      border-left: 3.5px solid var(--nba-accent);
+    }
+    .nba-node-name {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--nba-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .nba-node-reg {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #d97706;
+      flex-shrink: 0;
+    }
+    body:not(.light) .nba-node-reg {
+      color: #fbbf24;
+    }
+
     .res-grid {
       gap: 5px !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -181,6 +271,19 @@ function injectStyles() {
       border: 1px solid var(--nba-border) !important;
       border-radius: 8px !important;
       padding: 6px 8px !important;
+    }
+    .traf-top {
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      gap: 6px !important;
+      font-size: 10.5px !important;
+    }
+    .traf-top > span:last-child {
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      max-width: 65%;
     }
     .ping-list {
       display: flex !important;
@@ -223,12 +326,22 @@ function injectStyles() {
     .ping-row .blocks i.y { background: #f59e0b !important; }
     .ping-row .blocks i.r { background: #ef4444 !important; }
     .nc-foot {
+      margin-top: auto !important;
       color: var(--nba-muted) !important;
       border-top: 1px solid var(--nba-border) !important;
       padding-top: 6px !important;
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      gap: 6px !important;
+      font-size: 10.5px !important;
+    }
+    .nc-foot .due-urgent-text {
+      color: #ef4444 !important;
+      font-weight: 800 !important;
     }
 
-    /* ===== 节点整页详情视图 ===== */
+    /* ===== 节点整页详情视图（左右下沿对齐） ===== */
     #nba-detail-page {
       display: none;
       flex-direction: column;
@@ -237,17 +350,11 @@ function injectStyles() {
       max-width: 1400px;
       margin: 0 auto;
     }
-    #nba-detail-page.active { display: flex; }
+    #nba-detail-page.active { display: flex !important; }
     .dp-head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 16px;
-      background: var(--nba-surface);
-      border: 1px solid var(--nba-border);
-      border-radius: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 12px 16px;
+      background: var(--nba-surface); border: 1px solid var(--nba-border); border-radius: 14px;
     }
     .dp-head-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .dp-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -261,35 +368,17 @@ function injectStyles() {
     .dp-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     .dp-tabs, .dp-hours, .dp-metrics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .dp-chip {
-      padding: 6px 13px;
-      border-radius: 8px;
-      border: 1px solid var(--nba-border);
-      background: var(--nba-surface);
-      color: var(--nba-text);
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      padding: 6px 13px; border-radius: 8px; border: 1px solid var(--nba-border);
+      background: var(--nba-surface); color: var(--nba-text); font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s ease;
     }
     .dp-chip:hover { border-color: var(--nba-chip-hover); }
-    .dp-chip.active {
-      background: var(--nba-accent);
-      color: var(--nba-accent-ink);
-      border-color: var(--nba-accent);
-    }
-    .dp-kpi-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px;
-    }
+    .dp-chip.active { background: var(--nba-accent); color: var(--nba-accent-ink); border-color: var(--nba-accent); }
+    .dp-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
     .dp-kpi {
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: var(--nba-surface);
-      border: 1px solid var(--nba-border);
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--nba-surface); border: 1px solid var(--nba-border);
+      display: flex; flex-direction: column; gap: 3px;
     }
     .dp-kpi .k-label { font-size: 11.5px; color: var(--nba-muted); }
     .dp-kpi .k-val { font-size: 20px; font-weight: 800; color: var(--nba-text); }
@@ -298,23 +387,23 @@ function injectStyles() {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 310px;
       gap: 12px;
-      align-items: start;
+      align-items: stretch;
     }
-    .dp-main, .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .dp-main, .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: 100%; }
+    .dp-main > .dp-panel { flex: 1 1 auto; display: flex; flex-direction: column; }
+    .dp-main > .dp-panel .dp-chart-wrap { flex: 1 1 auto; min-height: 280px; }
+    .dp-side > .dp-panel:last-child { flex: 1 1 auto; }
     .dp-panel {
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--nba-surface);
-      border: 1px solid var(--nba-border);
-      min-width: 0;
+      padding: 14px; border-radius: 14px;
+      background: var(--nba-surface); border: 1px solid var(--nba-border); min-width: 0;
     }
     .dp-panel-head {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 8px; margin-bottom: 10px;
     }
     .dp-panel-title { font-size: 14px; font-weight: 800; color: var(--nba-text); margin: 0; }
-    .dp-chart-wrap { position: relative; width: 100%; height: 260px; user-select: none; }
-    .dp-chart-wrap.sm { height: 210px; }
+    .dp-chart-wrap { position: relative; width: 100%; height: 280px; user-select: none; }
+    .dp-chart-wrap.sm { height: 210px; flex: 0 0 auto !important; }
     .dp-chart-wrap canvas { display: block; width: 100%; height: 100%; }
     .dp-tooltip {
       position: absolute; pointer-events: none; display: none; z-index: 20;
@@ -342,6 +431,11 @@ function injectStyles() {
       color: var(--nba-text);
     }
     .dp-subbox { padding: 7px 9px; border-radius: 8px; background: var(--nba-subbox); border: 1px solid var(--nba-border); }
+    .dp-subbox.urgent {
+      background: var(--nba-danger-bg);
+      border-color: var(--nba-danger-border);
+      color: var(--nba-danger-text);
+    }
     .dp-kv { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 7px 10px; font-size: 12.5px; }
     .dp-kv .k { color: var(--nba-muted); }
     .dp-kv .v { color: var(--nba-text); font-weight: 600; word-break: break-all; }
@@ -352,28 +446,12 @@ function injectStyles() {
     .dp-ping-table th { color: var(--nba-muted); font-weight: 700; }
 
     @media (max-width: 980px) {
-      .dp-layout { grid-template-columns: 1fr; }
+      .dp-layout { grid-template-columns: 1fr; align-items: start; }
+      .dp-main, .dp-side { height: auto; }
     }
     @media (max-width: 768px) {
-      #kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
-      }
-      .kpi { padding: 8px 10px !important; border-radius: 10px !important; }
-      .kpi .label { font-size: 10.5px !important; }
-      .kpi .val { font-size: 14px !important; }
-      /* 手机端强制一行显示一台机器 */
-      #squad-grid {
-        grid-template-columns: 1fr !important;
-        gap: 10px !important;
-      }
-      .node-card { padding: 10px !important; gap: 7px !important; }
-      .ping-row {
-        grid-template-columns: minmax(0, 1fr) auto auto 72px !important;
-        font-size: 10.5px !important;
-      }
-      .ping-row .blocks { width: 72px !important; }
-      .nc-foot { font-size: 10px !important; flex-wrap: wrap; gap: 4px; }
+      #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+      #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
       #nba-detail-page { padding: 10px 10px 28px; }
     }
   `;
@@ -425,13 +503,8 @@ function buildAvatarMapFromPrefs(prefs) {
 function extractThemeAvatarsPayload(publicJson) {
   const settings = publicJson?.data?.theme_settings ?? publicJson?.theme_settings;
   if (!settings || typeof settings !== "object") return null;
-
-  const raw =
-    settings[THEME_AVATAR_FIELD] ??
-    settings[THEME_SHORT]?.[THEME_AVATAR_FIELD] ??
-    null;
+  const raw = settings[THEME_AVATAR_FIELD] ?? settings[THEME_SHORT]?.[THEME_AVATAR_FIELD] ?? null;
   if (raw === null || raw === undefined || raw === "") return {};
-
   if (typeof raw === "string") {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
@@ -462,9 +535,7 @@ async function syncRemoteAvatars({ rerender = false } = {}) {
         }
         continue;
       }
-      if (isSafeAvatarUrl(url)) {
-        nextPrefs[uuid] = { ...(nextPrefs[uuid] || {}), avatar: url };
-      }
+      if (isSafeAvatarUrl(url)) nextPrefs[uuid] = { ...(nextPrefs[uuid] || {}), avatar: url };
     }
     state.cardPrefs = nextPrefs;
     saveCardPrefs();
@@ -479,17 +550,12 @@ async function syncRemoteAvatars({ rerender = false } = {}) {
 async function commitAvatarsToKomariTheme() {
   const map = buildAvatarMapFromPrefs(state.cardPrefs);
   const endpoint = `${API_BASE}/api/admin/theme/settings?theme=${encodeURIComponent(THEME_SHORT)}`;
-  const body = JSON.stringify({
-    [THEME_AVATAR_FIELD]: JSON.stringify(map, null, 2),
-  });
-
   const res = await fetch(endpoint, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body,
+    body: JSON.stringify({ [THEME_AVATAR_FIELD]: JSON.stringify(map, null, 2) }),
   });
-
   if (res.status === 401 || res.status === 403) {
     throw new Error("未登录 Komari 后台会话（已仅在当前浏览器预览）");
   }
@@ -756,9 +822,13 @@ function renderExpiryBanner() {
     .sort((a, b) => a.days - b.days);
   if (!urgentList.length) { banner.classList.remove("show"); return; }
   banner.classList.add("show");
-  document.getElementById("expiry-count").textContent = `⚠️ ${urgentList.length} 名合同 10 天内到期`;
-  document.getElementById("expiry-names").textContent = urgentList
-    .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`).join(" · ");
+  const countEl = document.getElementById("expiry-count");
+  const namesEl = document.getElementById("expiry-names");
+  if (countEl) countEl.textContent = `🚨 10天内到期预警：${urgentList.length} 台`;
+  if (namesEl) {
+    namesEl.textContent = urgentList
+      .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`).join(" · ");
+  }
 }
 
 function renderTabs() {
@@ -769,31 +839,41 @@ function renderTabs() {
   }
   const codes = Object.keys(counts).filter((k) => k !== "ALL").sort((a, b) => counts[b] - counts[a]);
   const tabs = ["ALL", ...codes];
-  document.getElementById("region-tabs").innerHTML = tabs.map((t) => `
+  const el = document.getElementById("region-tabs");
+  if (!el) return;
+  el.innerHTML = tabs.map((t) => `
     <button class="tab ${state.region === t ? "active" : ""}" data-region="${esc(t)}">
       ${t === "ALL" ? "全联盟" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
     </button>
   `).join("");
 }
 
+function syncStatusFilterUi() {
+  const sel = document.getElementById("filter-status");
+  if (sel && sel.value !== state.status) sel.value = state.status;
+  document.querySelectorAll("[data-status]").forEach((btn) => {
+    const st = btn.getAttribute("data-status");
+    btn.classList.toggle("active", st === state.status);
+  });
+}
+
 function renderKpi(list) {
   const onlineCount = list.filter((n) => isNodeOnline(n.uuid)).length;
-  let totalUp = 0, totalDown = 0, totalMem = 0, usedMem = 0, totalTraffic = 0;
+  let totalUp = 0, totalDown = 0, totalTraffic = 0;
   for (const n of list) {
     const live = state.liveMap[n.uuid];
-    const m = getMemInfo(n, live);
     const t = getTrafficInfo(n, live);
-    totalMem += m.total; usedMem += m.used;
     totalUp += Number(live?.network?.up ?? 0);
     totalDown += Number(live?.network?.down ?? 0);
     totalTraffic += t.used;
   }
-  document.getElementById("kpi-grid").innerHTML = `
-    <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:#10b981">${onlineCount}/${list.length}</div><div class="sub">WS 同步</div></div>
-    <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div><div class="sub">当前分区</div></div>
-    <div class="kpi"><div class="label">实时下行</div><div class="val">${fmtSpeed(totalDown)}</div><div class="sub">当前分区</div></div>
-    <div class="kpi"><div class="label">内存占用</div><div class="val">${fmtBytes(usedMem)}</div><div class="sub">共 ${fmtBytes(totalMem)}</div></div>
-    <div class="kpi"><div class="label">累计流量</div><div class="val">${fmtBytes(totalTraffic)}</div><div class="sub">上下行</div></div>
+  const el = document.getElementById("kpi-grid");
+  if (!el) return;
+  el.innerHTML = `
+    <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:#10b981">${onlineCount}/${list.length}</div></div>
+    <div class="kpi"><div class="label">累计流量</div><div class="val">${fmtBytes(totalTraffic)}</div></div>
+    <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div></div>
+    <div class="kpi"><div class="label">实时下行</div><div class="val">${fmtSpeed(totalDown)}</div></div>
   `;
 }
 
@@ -838,9 +918,11 @@ function barColor(pct) {
 }
 
 function renderSquad() {
+  syncStatusFilterUi();
   const list = filteredNodes();
   renderKpi(list);
   const grid = document.getElementById("squad-grid");
+  if (!grid) return;
   if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的球星节点</div>`; return; }
 
   grid.innerHTML = list.map((n, idx) => {
@@ -859,6 +941,7 @@ function renderSquad() {
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
     const days = getRemainDays(n.expired_at);
+    const isUrgent = days !== null && days <= 10;
     const uid = `nba-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
     let dueClass = "";
@@ -921,8 +1004,8 @@ function renderSquad() {
       `;
 
     return `
-      <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px;">
+      <article class="node-card ${online ? "online" : "offline"} ${isUrgent ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
           <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
           <div style="display:flex;gap:4px;align-items:center;">
             <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#059669" : "#64748b"};color:#ffffff;">${online ? "首发" : "替补"}</span>
@@ -930,8 +1013,13 @@ function renderSquad() {
           </div>
         </div>
 
-        <div style="position:relative;padding:0 4px 1px;">
-          <svg viewBox="0 0 280 360" style="width:100%;max-height:245px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 6px 12px ${skin.glow});">
+        <div class="nba-node-title">
+          <span class="nba-node-name" title="${esc(n.name || "未命名")}">${esc(n.name || "未命名")}</span>
+          <span class="nba-node-reg">${esc(regionCode)} · ${pos}</span>
+        </div>
+
+        <div style="position:relative;padding:0 4px;">
+          <svg viewBox="0 0 280 360" style="width:100%;max-height:230px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 6px 12px ${skin.glow});">
             <defs>
               <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
               <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -941,9 +1029,9 @@ function renderSquad() {
                 <stop offset="100%" stop-color="${skin.c4}" />
               </linearGradient>
               <linearGradient id="${uid}-mask" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#020617" stop-opacity="0.58" />
-                <stop offset="36%" stop-color="#020617" stop-opacity="0.06" />
-                <stop offset="64%" stop-color="#020617" stop-opacity="0.35" />
+                <stop offset="0%" stop-color="#020617" stop-opacity="0.52" />
+                <stop offset="42%" stop-color="#020617" stop-opacity="0.04" />
+                <stop offset="72%" stop-color="#020617" stop-opacity="0.45" />
                 <stop offset="100%" stop-color="#020617" stop-opacity="0.96" />
               </linearGradient>
             </defs>
@@ -956,10 +1044,9 @@ function renderSquad() {
 
             <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${rating}</text>
             <text x="48" y="106" fill="#f8fafc" font-size="13" font-weight="800" opacity="0.95">${esc(regionCode)} · ${pos}</text>
-            <text x="140" y="264" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900">${esc(regionCode)} · ${esc(String(n.name || "未命名").slice(0, 16))}</text>
 
             <g transform="translate(36, 276)">
-              <rect x="0" y="0" width="208" height="40" rx="8" fill="rgba(2,6,23,0.84)" stroke="rgba(255,255,255,0.18)" />
+              <rect x="0" y="0" width="208" height="40" rx="8" fill="rgba(2,6,23,0.86)" stroke="rgba(255,255,255,0.2)" />
               <text x="17" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">CPU</text>
               <text x="17" y="30" text-anchor="middle" fill="${barColorHex(cpu)}" font-size="10.5" font-weight="900">${cpu.toFixed(0)}%</text>
               <text x="52" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">内存</text>
@@ -1023,7 +1110,7 @@ function renderSquad() {
         <div class="traf-box">
           <div class="traf-top">
             <span>流量 <b>${traf.limit > 0 ? traf.pct.toFixed(1) + "%" : "∞"}</b></span>
-            <span>${fmtBytes(traf.used)}${traf.limit > 0 ? "/" + fmtBytes(traf.limit) : ""}</span>
+            <span title="${esc(`${fmtBytes(traf.used)}${traf.limit > 0 ? "/" + fmtBytes(traf.limit) : ""}`)}">${fmtBytes(traf.used)}${traf.limit > 0 ? "/" + fmtBytes(traf.limit) : ""}</span>
           </div>
           <div class="traf-blocks">${trafBlocks}</div>
         </div>
@@ -1032,7 +1119,7 @@ function renderSquad() {
 
         <div class="nc-foot">
           <span>${fmtBytes(n.mem_total)} · ${fmtBytes(n.disk_total)}</span>
-          <span><b>${esc(dueText)}</b> · ${priceText}</span>
+          <span class="${isUrgent ? "due-urgent-text" : ""}"><b>${esc(dueText)}</b> · ${priceText}</span>
         </div>
       </article>
     `;
@@ -1105,47 +1192,21 @@ function ensureAvatarBackupButton() {
   actions.insertBefore(btn, actions.firstChild);
 }
 
-/* ===== 首页 / 整页详情页 视图切换 ===== */
-const HOME_SECTION_IDS = ["expiry-banner", "region-tabs", "kpi-grid", "squad-grid"];
-
-function setHomeVisible(visible) {
-  for (const id of HOME_SECTION_IDS) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    if (visible) {
-      el.style.display = el.dataset.origDisplay ?? "";
-    } else {
-      if (el.dataset.origDisplay === undefined) el.dataset.origDisplay = el.style.display || "";
-      el.style.display = "none";
-    }
-  }
-  const filterBar = document.querySelector(".filters, .toolbar, .filter-bar");
-  if (filterBar) {
-    if (visible) {
-      filterBar.style.display = filterBar.dataset.origDisplay ?? "";
-    } else {
-      if (filterBar.dataset.origDisplay === undefined) filterBar.dataset.origDisplay = filterBar.style.display || "";
-      filterBar.style.display = "none";
-    }
-  }
-}
-
+/* ===== 整页详情视图（独立于机器列表） ===== */
 function ensureDetailPageEl() {
   let page = document.getElementById("nba-detail-page");
   if (page) return page;
   page = document.createElement("section");
   page.id = "nba-detail-page";
-  const anchor = document.getElementById("squad-grid");
-  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(page, anchor);
-  else document.body.appendChild(page);
+  document.body.appendChild(page);
   return page;
 }
 
 function backToHome(pushHash = true) {
   state.detail.uuid = null;
+  document.body.classList.remove("nba-detail-mode");
   const page = document.getElementById("nba-detail-page");
   if (page) page.classList.remove("active");
-  setHomeVisible(true);
   renderExpiryBanner();
   renderTabs();
   renderSquad();
@@ -1162,7 +1223,7 @@ async function openNodeDetailPage(uuid, { pushHash = true } = {}) {
     const targetHash = `#/node/${encodeURIComponent(uuid)}`;
     if (window.location.hash !== targetHash) window.history.pushState(null, "", targetHash);
   }
-  setHomeVisible(false);
+  document.body.classList.add("nba-detail-mode");
   const page = ensureDetailPageEl();
   page.classList.add("active");
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -1210,7 +1271,7 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
 
   const rect = wrapEl.getBoundingClientRect();
   const width = Math.max(260, Math.floor(rect.width || 600));
-  const height = Math.max(160, Math.floor(rect.height || 240));
+  const height = Math.max(180, Math.floor(rect.height || 280));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = width * dpr;
   canvas.height = height * dpr;
@@ -1443,6 +1504,7 @@ function buildLoadSeries(loadData, node) {
 
 function renderSideColumn(node, live, mem, disk, traf) {
   const days = getRemainDays(node.expired_at);
+  const isUrgent = days !== null && days <= 10;
   const dueText = days === null ? "长期有效" : days <= 0 ? `已过期 ${Math.abs(days)} 天` : `剩 ${days} 天`;
   const priceText = node.price ? `${esc(node.currency || "¥")}${node.price} / ${fmtCycle(node.billing_cycle)}` : "未设价格";
   const ringDeg = Math.round(Math.min(100, Math.max(0, traf.pct)) * 3.6);
@@ -1464,7 +1526,7 @@ function renderSideColumn(node, live, mem, disk, traf) {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;">
-        <div class="dp-subbox">到期：<b>${esc(dueText)}</b></div>
+        <div class="dp-subbox ${isUrgent ? "urgent" : ""}">到期：<b>${esc(dueText)}</b></div>
         <div class="dp-subbox">费用：<b>${priceText}</b></div>
       </div>
     </div>
@@ -1740,6 +1802,13 @@ function bindEvents() {
     if (!btn) return;
     state.region = btn.getAttribute("data-region") || "ALL";
     renderTabs();
+    renderSquad();
+  });
+
+  document.addEventListener("click", (e) => {
+    const statusBtn = e.target.closest("[data-status]");
+    if (!statusBtn || statusBtn.closest("#nba-detail-page")) return;
+    state.status = statusBtn.getAttribute("data-status") || "all";
     renderSquad();
   });
 
