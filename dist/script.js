@@ -90,6 +90,7 @@ function injectCompactStyles() {
       border-radius: 12px !important;
       min-width: 0 !important;
       overflow: hidden !important;
+      cursor: pointer;
     }
     .res-grid {
       gap: 5px !important;
@@ -693,7 +694,7 @@ function renderSquad() {
           <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
           <div style="display:flex;gap:4px;align-items:center;">
             <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#065f46" : "#334155"};color:#ecfdf5;">${online ? "首发" : "替补"}</span>
-            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="登录后保存并同步到 Komari 主题设置">球星照</button>
+            <button class="btn" type="button" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="登录后保存并同步到 Komari 主题设置">球星照</button>
           </div>
         </div>
 
@@ -841,6 +842,7 @@ function ensureAvatarBackupButton() {
   if (!actions || document.getElementById("btn-avatar-io")) return;
   const btn = document.createElement("button");
   btn.className = "btn";
+  btn.type = "button";
   btn.id = "btn-avatar-io";
   btn.textContent = "卡面备份";
   btn.onclick = async () => {
@@ -883,6 +885,44 @@ function fmtAxisTime(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function ensureDetailModal() {
+  let modal = document.getElementById("nba-detail-modal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "nba-detail-modal";
+  modal.style.cssText = [
+    "position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;",
+    "background:rgba(2,6,23,0.74);backdrop-filter:blur(4px);padding:16px;",
+  ].join("");
+  modal.innerHTML = `
+    <div style="width:min(780px,100%);max-height:86vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,0.55);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #1e293b;padding-bottom:10px;margin-bottom:12px;">
+        <strong id="detail-title" style="font-size:16px;">节点详情</strong>
+        <button id="nba-detail-close" class="btn" type="button">关闭</button>
+      </div>
+      <div id="nba-detail-body" style="font-size:13px;line-height:1.7;"></div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal || e.target.id === "nba-detail-close") {
+      closeNodeDetail();
+    }
+  });
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function closeNodeDetail() {
+  state.detail.uuid = null;
+  const hostModal = document.getElementById("detail-modal") || document.querySelector("[data-detail-modal]");
+  if (hostModal) {
+    hostModal.classList.remove("show", "open", "active");
+    hostModal.style.display = "none";
+  }
+  const modal = document.getElementById("nba-detail-modal");
+  if (modal) modal.style.display = "none";
+}
+
 function updateDetailHeader() {
   const uuid = state.detail.uuid;
   if (!uuid) return;
@@ -891,6 +931,73 @@ function updateDetailHeader() {
   const live = state.liveMap[uuid];
   const title = document.getElementById("detail-title");
   if (title) title.textContent = `${node.name} · ${live ? "首发中" : "替补"}`;
+}
+
+function renderDetailBody(uuid, loadData, pingData) {
+  const body = document.getElementById("nba-detail-body");
+  if (!body) return;
+  const node = state.nodes.find((n) => n.uuid === uuid);
+  if (!node) return;
+  const live = state.liveMap[uuid];
+  const mem = getMemInfo(node, live);
+  const disk = getDiskInfo(node, live);
+  const traf = getTrafficInfo(node, live);
+  const pings = state.pingPreview[uuid] || summarizePing(pingData || { tasks: [], records: [] });
+  const loadRecords = Array.isArray(loadData?.records) ? loadData.records : [];
+  const latestLoad = loadRecords.length ? loadRecords[loadRecords.length - 1] : null;
+  const loadTime = latestLoad ? fmtAxisTime(toEpoch(latestLoad.time || latestLoad.ts || Date.now())) : "--";
+
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:12px;">
+      <div>地区：<b>${esc(fmtRegionLabel(node.region))}</b></div>
+      <div>系统：<b>${esc(node.os || "--")} (${esc(node.arch || "--")})</b></div>
+      <div>CPU：<b>${esc(node.cpu_name || "--")} (${node.cpu_cores || 0}C)</b></div>
+      <div>内存：<b>${fmtBytes(mem.used)} / ${fmtBytes(mem.total)}</b></div>
+      <div>存储：<b>${fmtBytes(disk.used)} / ${fmtBytes(disk.total)}</b></div>
+      <div>流量：<b>${fmtBytes(traf.used)}${traf.limit > 0 ? " / " + fmtBytes(traf.limit) : ""}</b></div>
+      <div>在线时长：<b>${live ? fmtUptime(live.uptime) : "离线"}</b></div>
+      <div>最近负载采样：<b>${esc(loadTime)} (${loadRecords.length} 条)</b></div>
+    </div>
+    <div style="font-weight:700;margin-bottom:6px;">最近 Ping 摘要</div>
+    ${
+      pings.length
+        ? pings.map((p) => `<div style="margin-bottom:4px;">${esc(p.name)}：<b>${p.latest !== null ? p.latest.toFixed(0) + " ms" : "--"}</b> · 丢包 ${p.loss.toFixed(1)}%</div>`).join("")
+        : `<div style="color:#94a3b8;">暂无 Ping 数据</div>`
+    }
+  `;
+}
+
+async function openNodeDetail(uuid) {
+  const node = state.nodes.find((n) => n.uuid === uuid);
+  if (!node) return;
+  state.detail.uuid = uuid;
+
+  const hostModal = document.getElementById("detail-modal") || document.querySelector("[data-detail-modal]");
+  if (hostModal) {
+    hostModal.classList.add("show", "open");
+    hostModal.style.display = "flex";
+    updateDetailHeader();
+    window.dispatchEvent(new CustomEvent("komari:open-detail", { detail: { uuid, node } }));
+  }
+
+  const modal = ensureDetailModal();
+  modal.style.display = "flex";
+  updateDetailHeader();
+  renderDetailBody(uuid, state.detail.loadData, state.detail.pingData);
+
+  try {
+    const [loadData, pingData] = await Promise.all([
+      fetchLoadRecords(uuid, state.detail.hours),
+      fetchPingRecords(uuid, 1),
+    ]);
+    if (state.detail.uuid !== uuid) return;
+    state.detail.loadData = loadData;
+    state.detail.pingData = pingData;
+    if (pingData.tasks.length) {
+      state.pingPreview[uuid] = summarizePing(pingData);
+    }
+    renderDetailBody(uuid, loadData, pingData);
+  } catch {}
 }
 
 function bindEvents() {
@@ -928,11 +1035,21 @@ function bindEvents() {
   });
 
   document.getElementById("squad-grid")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-edit-avatar]");
-    if (!btn) return;
-    e.stopPropagation();
-    const uuid = btn.getAttribute("data-edit-avatar");
-    if (uuid) promptNodeAvatar(uuid);
+    const editBtn = e.target.closest("[data-edit-avatar]");
+    if (editBtn) {
+      e.stopPropagation();
+      const uuid = editBtn.getAttribute("data-edit-avatar");
+      if (uuid) promptNodeAvatar(uuid);
+      return;
+    }
+    const card = e.target.closest(".node-card[data-uuid]");
+    if (!card) return;
+    const uuid = card.getAttribute("data-uuid");
+    if (uuid) openNodeDetail(uuid);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.detail.uuid) closeNodeDetail();
   });
 }
 
