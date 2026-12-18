@@ -182,12 +182,18 @@ function injectStyles() {
     body.nba-detail-mode #region-tabs,
     body.nba-detail-mode #kpi-grid,
     body.nba-detail-mode #expiry-banner,
+    body.nba-detail-mode #status-filters,
     body.nba-detail-mode #nba-unified-toolbar {
       display: none !important;
     }
 
-    /* 原独立地区 tab 行隐藏，整合进地区下拉框 */
-    #region-tabs { display: none !important; }
+    /* 隐藏残留的重复筛选栏 / 多余工具栏（只保留 #status-filters 或 #nba-unified-toolbar） */
+    #region-tabs,
+    #nba-legacy-toolbar,
+    .nba-hidden-dup { display: none !important; }
+    .toolbar ~ .toolbar,
+    #nba-unified-toolbar ~ #nba-unified-toolbar,
+    #status-filters ~ #nba-unified-toolbar { display: none !important; }
 
     /* KPI 一行四列（严格：首发阵容 / 实时上行 / 实时下行 / 累计流量） */
     #kpi-grid {
@@ -211,55 +217,6 @@ function injectStyles() {
     .kpi .label { color: var(--nba-muted) !important; font-size: 11.5px !important; white-space: nowrap; }
     .kpi .val { font-size: 14px !important; font-weight: 800 !important; white-space: nowrap; }
     .kpi .sub { display: none !important; }
-
-    /* 整合后的单行筛选工具栏 */
-    #nba-unified-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 6px 8px;
-      border-radius: 10px;
-      background: var(--nba-surface);
-      border: 1px solid var(--nba-border);
-    }
-    .nba-filter-left {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-    .nba-filter-right {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .nba-select {
-      height: 30px;
-      padding: 0 8px;
-      border-radius: 8px;
-      border: 1px solid var(--nba-border);
-      background: var(--nba-surface-2);
-      color: var(--nba-text);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .nba-search {
-      height: 30px;
-      width: 190px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid var(--nba-border);
-      background: var(--nba-surface-2);
-      color: var(--nba-text);
-      font-size: 12px;
-      outline: none;
-    }
-    .nba-search:focus { border-color: var(--nba-accent); }
 
     #expiry-banner.show {
       display: flex !important;
@@ -651,7 +608,6 @@ function injectStyles() {
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
       .nba-hero-row { grid-template-columns: minmax(168px, 1.55fr) minmax(100px, 1fr); }
       .nba-shield-box svg { height: 206px !important; }
-      .nba-search { width: 100%; }
       #nba-detail-page { padding: 10px 10px 16px; min-height: calc(100dvh - 52px); }
     }
   `;
@@ -659,14 +615,9 @@ function injectStyles() {
 }
 
 function applyNbaBranding() {
-  document.title = "NBA 节点球星卡监控";
-  const brand = document.querySelector(".topbar .brand, .brand h1, .brand");
-  if (brand) {
-    const titleEl = brand.querySelector("h1, span, strong") || brand;
-    if (titleEl && titleEl.childElementCount === 0) {
-      titleEl.textContent = "🏀 NBA MONITOR";
-    }
-  }
+  document.title = "NBA Monitor - Komari";
+  const badge = document.querySelector(".topbar .brand-badge");
+  if (badge) badge.textContent = "🏀 NBA MONITOR";
 }
 
 function esc(v) {
@@ -1031,34 +982,65 @@ function renderExpiryBanner() {
   }
 }
 
+/* 复用 HTML 的 #status-filters；仅在没有时兜底创建；并清理重复残留栏 */
+function cleanDuplicateFilterBars() {
+  const homeView = document.getElementById("home-view") || document.body;
+  const primaryBar = document.getElementById("status-filters") || document.getElementById("nba-unified-toolbar");
+  const candidates = Array.from(homeView.querySelectorAll(".toolbar, #nba-unified-toolbar, .filter-bar, .filters-row"));
+  for (const el of candidates) {
+    if (el === primaryBar || el.contains(primaryBar) || primaryBar?.contains(el)) continue;
+    if (el.closest("#nba-detail-page") || el.closest("#detail-view")) continue;
+    el.classList.add("nba-hidden-dup");
+    el.style.display = "none";
+  }
+}
+
 function ensureUnifiedToolbar() {
+  cleanDuplicateFilterBars();
+  const primaryBar = document.getElementById("status-filters");
+  if (primaryBar) {
+    if (!document.getElementById("nba-region-select")) {
+      const left = primaryBar.querySelector(".filters") || primaryBar;
+      const sel = document.createElement("select");
+      sel.id = "nba-region-select";
+      sel.title = "按地区筛选";
+      sel.style.cssText = "width:auto;padding:5px 10px;";
+      sel.innerHTML = `<option value="ALL">全联盟</option>`;
+      left.appendChild(sel);
+    }
+    return;
+  }
+
   const squadGrid = document.getElementById("squad-grid");
   if (!squadGrid || !squadGrid.parentElement) return;
-  let bar = document.getElementById("nba-unified-toolbar");
-  if (!bar) {
-    bar = document.createElement("div");
-    bar.id = "nba-unified-toolbar";
-    bar.innerHTML = `
-      <div class="nba-filter-left">
-        <button type="button" class="dp-chip" data-status="all">全部</button>
-        <button type="button" class="dp-chip" data-status="online">在线</button>
-        <button type="button" class="dp-chip" data-status="offline">离线</button>
-        <button type="button" class="dp-chip" data-status="expiring">10天内到期</button>
-        <select id="nba-region-select" class="nba-select" title="按地区筛选"></select>
-      </div>
-      <div class="nba-filter-right">
-        <input id="nba-search-input" class="nba-search" type="search" placeholder="搜索节点 / 地区 / CPU..." />
-        <select id="nba-sort-select" class="nba-select" title="排序方式">
-          <option value="due">到期优先</option>
-          <option value="online">在线优先</option>
-          <option value="cpu">CPU 降序</option>
-          <option value="ovr">评分降序</option>
-          <option value="name">名称排序</option>
-        </select>
-      </div>
-    `;
-    squadGrid.parentElement.insertBefore(bar, squadGrid);
-  }
+  if (document.getElementById("nba-unified-toolbar")) return;
+
+  const bar = document.createElement("div");
+  bar.id = "nba-unified-toolbar";
+  bar.className = "toolbar";
+  bar.innerHTML = `
+    <div class="filters">
+      <button type="button" class="chip active" data-status="all">全部</button>
+      <button type="button" class="chip" data-status="online">在线</button>
+      <button type="button" class="chip" data-status="offline">离线</button>
+      <button type="button" class="chip" data-status="expiring">10天内到期</button>
+      <select id="nba-region-select" title="按地区筛选" style="width:auto;padding:5px 10px;">
+        <option value="ALL">全联盟</option>
+      </select>
+    </div>
+    <div class="toolbar-right">
+      <input id="search-input" class="search" type="search" placeholder="搜索节点 / 地区 / CPU..." />
+      <button type="button" class="btn" id="btn-refresh">立即刷新</button>
+      <select id="sort-select" title="排序方式" style="width:auto;padding:5px 10px;">
+        <option value="due">到期优先</option>
+        <option value="online">在线优先</option>
+        <option value="ovr">评分优先</option>
+        <option value="name">节点名称</option>
+        <option value="cpu">CPU 占用</option>
+      </select>
+    </div>
+  `;
+  squadGrid.parentElement.insertBefore(bar, squadGrid);
 }
 
 function renderTabs() {
@@ -1080,7 +1062,7 @@ function renderTabs() {
     `).join("");
   }
 
-  const sortSel = document.getElementById("nba-sort-select");
+  const sortSel = document.getElementById("sort-select");
   if (sortSel && sortSel.value !== state.sort) sortSel.value = state.sort;
 }
 
@@ -2018,9 +2000,9 @@ function syncRouteFromHash() {
 
 function handleSearchInput(val) {
   state.search = String(val ?? "");
-  const nbaInput = document.getElementById("nba-search-input");
+  const searchInput = document.getElementById("search-input");
   const legacyInput = document.getElementById("filter-search");
-  if (nbaInput && nbaInput.value !== state.search) nbaInput.value = state.search;
+  if (searchInput && searchInput.value !== state.search) searchInput.value = state.search;
   if (legacyInput && legacyInput.value !== state.search) legacyInput.value = state.search;
   if (!state.detail.uuid) renderSquad();
 }
@@ -2043,9 +2025,9 @@ function bindEvents() {
     if (target.id === "nba-region-select") {
       state.region = target.value || "ALL";
       renderSquad();
-    } else if (target.id === "nba-sort-select" || target.id === "filter-sort") {
+    } else if (target.id === "sort-select" || target.id === "filter-sort") {
       state.sort = target.value || "due";
-      const other = target.id === "nba-sort-select" ? document.getElementById("filter-sort") : document.getElementById("nba-sort-select");
+      const other = target.id === "sort-select" ? document.getElementById("filter-sort") : document.getElementById("sort-select");
       if (other && other.value !== state.sort) other.value = state.sort;
       renderSquad();
     } else if (target.id === "filter-status") {
@@ -2058,7 +2040,7 @@ function bindEvents() {
     const target = e.target;
     if (!(target instanceof HTMLInputElement)) return;
     if (
-      target.id === "nba-search-input" ||
+      target.id === "search-input" ||
       target.id === "filter-search" ||
       target.type === "search" ||
       /搜索/.test(target.placeholder || "")
@@ -2069,7 +2051,7 @@ function bindEvents() {
 
   document.addEventListener("click", (e) => {
     const statusBtn = e.target.closest("[data-status]");
-    if (!statusBtn || statusBtn.closest("#nba-detail-page")) return;
+    if (!statusBtn || statusBtn.closest("#nba-detail-page") || statusBtn.closest("#detail-view")) return;
     state.status = statusBtn.getAttribute("data-status") || "all";
     renderSquad();
   });
