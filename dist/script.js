@@ -1,6 +1,6 @@
 const API_BASE = "";
-const THEME_KEY = "komari_football_theme_v1";
-const PREF_KEY = "komari_football_card_prefs_v1";
+const THEME_KEY = "komari_nba_theme_v1";
+const PREF_KEY = "komari_nba_card_prefs_v1";
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
 const PLAYER_AVATARS = {};
@@ -14,26 +14,30 @@ const REGION_NAMES = {
 const SHIELD_D = "M140,8 C115,25,90,26,62,19 L14,48 L24,254 C50,312,94,340,140,353 C186,340,230,312,256,254 L266,48 L218,19 C190,26,165,25,140,8 Z";
 const SHIELD_INNER_D = "M140,18 C119,33,97,34,72,28 L25,55 L34,249 C58,301,98,327,140,340 C182,327,222,301,246,249 L255,55 L208,28 C183,34,161,33,140,18 Z";
 
-const CARD_SKINS = [
+const NBA_SKINS = [
   {
-    name: "gold",
+    name: "mvp-gold",
+    label: "MVP金",
     c1: "#fef08a", c2: "#eab308", c3: "#854d0e", c4: "#291504",
-    stroke: "#fef9c3", accent: "#fde047", glow: "rgba(234,179,8,0.34)",
+    stroke: "#fef9c3", accent: "#fde047", glow: "rgba(234,179,8,0.32)",
   },
   {
-    name: "silver",
+    name: "hof-silver",
+    label: "名人堂银",
     c1: "#f8fafc", c2: "#cbd5e1", c3: "#475569", c4: "#0f172a",
-    stroke: "#ffffff", accent: "#e2e8f0", glow: "rgba(148,163,184,0.30)",
+    stroke: "#ffffff", accent: "#e2e8f0", glow: "rgba(148,163,184,0.28)",
   },
   {
-    name: "crimson",
-    c1: "#fb7185", c2: "#9d174d", c3: "#3b0764", c4: "#090d16",
-    stroke: "#fda4af", accent: "#f43f5e", glow: "rgba(190,18,60,0.36)",
+    name: "lakers-purple",
+    label: "紫金战袍",
+    c1: "#c084fc", c2: "#7e22ce", c3: "#facc15", c4: "#1e1b4b",
+    stroke: "#fde047", accent: "#e9d5ff", glow: "rgba(126,34,206,0.34)",
   },
   {
-    name: "obsidian",
+    name: "black-mamba",
+    label: "黑曼巴",
     c1: "#475569", c2: "#1e293b", c3: "#0f172a", c4: "#020617",
-    stroke: "#fbbf24", accent: "#f59e0b", glow: "rgba(15,23,42,0.45)",
+    stroke: "#fbbf24", accent: "#f59e0b", glow: "rgba(15,23,42,0.42)",
   },
 ];
 
@@ -66,6 +70,59 @@ const state = {
     pingData: null,
   },
 };
+
+function injectCompactStyles() {
+  if (document.getElementById("nba-compact-style")) return;
+  const style = document.createElement("style");
+  style.id = "nba-compact-style";
+  style.textContent = `
+    #squad-grid {
+      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)) !important;
+      gap: 12px !important;
+    }
+    .node-card {
+      padding: 10px !important;
+      gap: 7px !important;
+      border-radius: 12px !important;
+    }
+    .res-grid { gap: 5px !important; }
+    .res-item { padding: 5px 6px !important; }
+    .ping-row { font-size: 10.5px !important; gap: 5px !important; }
+    @media (max-width: 768px) {
+      #kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .kpi { padding: 7px 8px !important; border-radius: 10px !important; }
+      .kpi .label { font-size: 10px !important; }
+      .kpi .val { font-size: 13px !important; }
+      .kpi .sub { display: none !important; }
+      #squad-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .node-card { padding: 7px !important; gap: 5px !important; }
+      .nc-foot { font-size: 9.5px !important; flex-wrap: wrap; gap: 2px; }
+    }
+    @media (max-width: 420px) {
+      #kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function applyNbaBranding() {
+  document.title = "NBA 节点球星卡监控";
+  const brand = document.querySelector(".topbar .brand, .brand h1, .brand");
+  if (brand) {
+    const titleEl = brand.querySelector("h1, span, strong") || brand;
+    if (titleEl && titleEl.childElementCount === 0) {
+      titleEl.textContent = "🏀 NBA MONITOR";
+    }
+  }
+}
 
 function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({
@@ -152,27 +209,29 @@ function fmtRegionLabel(region = "") {
   return zh ? `${code} · ${zh}` : code;
 }
 
-function calcOvr(node, live) {
+function calcRating(node, live) {
   const cores = Number(node.cpu_cores) || 1;
   const memGb = (Number(node.mem_total) || 0) / 1e9;
   const bonus = live ? 6 : -10;
   return Math.max(45, Math.min(99, Math.round(64 + Math.min(18, cores * 2.2) + Math.min(13, memGb * 1.1) + bonus)));
 }
 
-function positionTag(node) {
+function nbaPositionTag(node) {
   const cores = Number(node.cpu_cores) || 1;
   const memGb = (Number(node.mem_total) || 0) / 1e9;
-  if (memGb >= 8 || cores >= 8) return "ST";
-  if (memGb >= 2 || cores >= 2) return "CM";
-  return "CB";
+  if (cores >= 16 || memGb >= 32) return "C";
+  if (cores >= 8 || memGb >= 16) return "PF";
+  if (cores >= 4 || memGb >= 4) return "SF";
+  if (memGb >= 2) return "SG";
+  return "PG";
 }
 
-function pickCardSkin(node, online, ovr) {
-  if (!online) return CARD_SKINS[3];
+function pickNbaSkin(node, online, rating) {
+  if (!online) return NBA_SKINS[3];
   const seed = String(node.uuid || node.name || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  if (ovr >= 85) return CARD_SKINS[0];
-  if (ovr >= 75) return CARD_SKINS[2];
-  return CARD_SKINS[seed % CARD_SKINS.length];
+  if (rating >= 90) return NBA_SKINS[0];
+  if (rating >= 82) return NBA_SKINS[2];
+  return NBA_SKINS[seed % NBA_SKINS.length];
 }
 
 function getAvatarUrl(node) {
@@ -226,7 +285,7 @@ function connectWs() {
     const ws = new WebSocket(`${proto}//${baseUrl.host}/api/clients`);
     state.ws = ws;
     ws.onopen = () => {
-      setWsStatus("on", `实时连接中 · ${state.nodes.length} 台节点`);
+      setWsStatus("on", `实时连接中 · ${state.nodes.length} 名球员`);
       ws.send("get");
       clearInterval(state.wsTimer);
       state.wsTimer = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send("get"); }, 2000);
@@ -244,7 +303,7 @@ function connectWs() {
           renderKpi(filteredNodes());
           renderSquad();
           if (state.detail.uuid) updateDetailHeader();
-          setWsStatus("on", `在线 ${onlineIds.length}/${state.nodes.length} · ${new Date().toLocaleTimeString()}`);
+          setWsStatus("on", `首发 ${onlineIds.length}/${state.nodes.length} · ${new Date().toLocaleTimeString()}`);
         }
       } catch {}
     };
@@ -308,7 +367,7 @@ function renderExpiryBanner() {
     .sort((a, b) => a.days - b.days);
   if (!urgentList.length) { banner.classList.remove("show"); return; }
   banner.classList.add("show");
-  document.getElementById("expiry-count").textContent = `⚠️ ${urgentList.length} 台 10 天内到期`;
+  document.getElementById("expiry-count").textContent = `⚠️ ${urgentList.length} 名合同 10 天内到期`;
   document.getElementById("expiry-names").textContent = urgentList
     .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`).join(" · ");
 }
@@ -323,7 +382,7 @@ function renderTabs() {
   const tabs = ["ALL", ...codes];
   document.getElementById("region-tabs").innerHTML = tabs.map((t) => `
     <button class="tab ${state.region === t ? "active" : ""}" data-region="${esc(t)}">
-      ${t === "ALL" ? "全部赛区" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
+      ${t === "ALL" ? "全联盟" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
     </button>
   `).join("");
 }
@@ -341,11 +400,11 @@ function renderKpi(list) {
     totalTraffic += t.used;
   }
   document.getElementById("kpi-grid").innerHTML = `
-    <div class="kpi"><div class="label">首发在线</div><div class="val" style="color:var(--ok)">${onlineCount} / ${list.length}</div><div class="sub">实时 WS 同步</div></div>
-    <div class="kpi"><div class="label">实时总上行</div><div class="val">${fmtSpeed(totalUp)}</div><div class="sub">当前赛区</div></div>
-    <div class="kpi"><div class="label">实时总下行</div><div class="val">${fmtSpeed(totalDown)}</div><div class="sub">当前赛区</div></div>
-    <div class="kpi"><div class="label">内存使用</div><div class="val">${fmtBytes(usedMem)}</div><div class="sub">总量 ${fmtBytes(totalMem)}</div></div>
-    <div class="kpi"><div class="label">累计已用流量</div><div class="val">${fmtBytes(totalTraffic)}</div><div class="sub">上下行合计</div></div>
+    <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:var(--ok)">${onlineCount}/${list.length}</div><div class="sub">WS 同步</div></div>
+    <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div><div class="sub">当前分区</div></div>
+    <div class="kpi"><div class="label">实时下行</div><div class="val">${fmtSpeed(totalDown)}</div><div class="sub">当前分区</div></div>
+    <div class="kpi"><div class="label">内存占用</div><div class="val">${fmtBytes(usedMem)}</div><div class="sub">共 ${fmtBytes(totalMem)}</div></div>
+    <div class="kpi"><div class="label">累计流量</div><div class="val">${fmtBytes(totalTraffic)}</div><div class="sub">上下行</div></div>
   `;
 }
 
@@ -368,7 +427,7 @@ function filteredNodes() {
   list.sort((a, b) => {
     if (state.sort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
     if (state.sort === "cpu") return getCpuPct(state.liveMap[b.uuid]) - getCpuPct(state.liveMap[a.uuid]);
-    if (state.sort === "ovr") return calcOvr(b, state.liveMap[b.uuid]) - calcOvr(a, state.liveMap[a.uuid]);
+    if (state.sort === "ovr") return calcRating(b, state.liveMap[b.uuid]) - calcRating(a, state.liveMap[a.uuid]);
     if (state.sort === "online") return Number(isNodeOnline(b.uuid)) - Number(isNodeOnline(a.uuid));
     const da = getRemainDays(a.expired_at);
     const db = getRemainDays(b.expired_at);
@@ -393,16 +452,16 @@ function renderSquad() {
   const list = filteredNodes();
   renderKpi(list);
   const grid = document.getElementById("squad-grid");
-  if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的节点</div>`; return; }
+  if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的球星节点</div>`; return; }
 
   grid.innerHTML = list.map((n, idx) => {
     const live = state.liveMap[n.uuid];
     const online = Boolean(live);
-    const ovr = calcOvr(n, live);
-    const pos = positionTag(n);
+    const rating = calcRating(n, live);
+    const pos = nbaPositionTag(n);
     const regionCode = extractRegionCode(n.region);
     const avatarUrl = getAvatarUrl(n);
-    const skin = pickCardSkin(n, online, ovr);
+    const skin = pickNbaSkin(n, online, rating);
     const cpu = getCpuPct(live);
     const mem = getMemInfo(n, live);
     const disk = getDiskInfo(n, live);
@@ -411,7 +470,7 @@ function renderSquad() {
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
     const days = getRemainDays(n.expired_at);
-    const uid = `fut-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    const uid = `nba-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
     let dueClass = "";
     let dueText = "长期";
@@ -474,16 +533,16 @@ function renderSquad() {
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-          <span class="due-tag ${dueClass}" style="font-size:11px;font-weight:800;padding:2px 8px;">${esc(dueText)}</span>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:${online ? "#065f46" : "#334155"};color:#ecfdf5;">${online ? "在线" : "离线"}</span>
-            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:2px 8px;font-size:10px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="填入外部图床直链或本地路径">卡面</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px;">
+          <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#065f46" : "#334155"};color:#ecfdf5;">${online ? "首发" : "替补"}</span>
+            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="仅保存在当前浏览器 localStorage，跨设备请用卡面备份">球星照</button>
           </div>
         </div>
 
-        <div style="position:relative;padding:0 8px 2px;">
-          <svg viewBox="0 0 280 360" style="width:100%;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 12px 20px ${skin.glow});">
+        <div style="position:relative;padding:0 4px 1px;">
+          <svg viewBox="0 0 280 360" style="width:100%;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 8px 14px ${skin.glow});">
             <defs>
               <clipPath id="${uid}-clip">
                 <path d="${SHIELD_D}" />
@@ -508,7 +567,7 @@ function renderSquad() {
             <path d="${SHIELD_D}" fill="none" stroke="${skin.stroke}" stroke-width="5" />
             <path d="${SHIELD_INNER_D}" fill="none" stroke="${skin.accent}" stroke-width="1.6" opacity="0.75" />
 
-            <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${ovr}</text>
+            <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${rating}</text>
             <text x="48" y="106" fill="#f8fafc" font-size="13" font-weight="800" opacity="0.95">${esc(regionCode)} · ${pos}</text>
 
             <text x="140" y="264" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900">${esc(regionCode)} · ${esc(String(n.name || "未命名").slice(0, 16))}</text>
@@ -530,21 +589,21 @@ function renderSquad() {
             </g>
           </svg>
 
-          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:4px;font-size:9px;font-weight:800;color:#f8fafc;">
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${n.cpu_cores || 0}C</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${memGb}G</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${diskGb}G</span>
+          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:3px;font-size:8.5px;font-weight:800;color:#f8fafc;">
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${n.cpu_cores || 0}C</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${memGb}G</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1.5px 5px;border-radius:4px;">${diskGb}G</span>
           </div>
 
-          <div style="display:flex;justify-content:center;gap:6px;margin-top:4px;font-size:10px;font-weight:700;">
-            <span style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:2px 7px;border-radius:5px;">${esc(regionCode)}</span>
-            <span style="background:#0f172a;color:#93c5fd;border:1px solid #334155;padding:2px 7px;border-radius:5px;">${archShort}</span>
-            <span style="background:#0f172a;color:#fde68a;border:1px solid #334155;padding:2px 7px;border-radius:5px;">${osShort}</span>
+          <div style="display:flex;justify-content:center;gap:4px;margin-top:3px;font-size:9px;font-weight:700;">
+            <span style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${esc(regionCode)}</span>
+            <span style="background:#0f172a;color:#93c5fd;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${archShort}</span>
+            <span style="background:#0f172a;color:#fde68a;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${osShort}</span>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted);">
-          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fmtRegionLabel(n.region))} · ${esc(n.cpu_name || "未知")}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--muted);">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(skin.label)} · ${esc(n.cpu_name || "未知")}</span>
           <span style="flex-shrink:0;">${priceText}</span>
         </div>
 
@@ -577,8 +636,8 @@ function renderSquad() {
 
         <div class="traf-box">
           <div class="traf-top">
-            <span>流量消耗 <b>${traf.limit > 0 ? traf.pct.toFixed(1) + "%" : "不限"}</b></span>
-            <span>已用 ${fmtBytes(traf.used)}${traf.limit > 0 ? " / " + fmtBytes(traf.limit) : ""}</span>
+            <span>流量 <b>${traf.limit > 0 ? traf.pct.toFixed(1) + "%" : "∞"}</b></span>
+            <span>${fmtBytes(traf.used)}${traf.limit > 0 ? "/" + fmtBytes(traf.limit) : ""}</span>
           </div>
           <div class="traf-blocks">${trafBlocks}</div>
         </div>
@@ -599,7 +658,7 @@ function promptNodeAvatar(uuid) {
   if (!node) return;
   const current = state.cardPrefs[uuid]?.avatar || "";
   const input = window.prompt(
-    `为「${node.name}」填入外部图床直链（需 https://... 或 assets/players/...，留空恢复默认盾牌剪影）：`,
+    `为「${node.name}」填入球星照直链（需 https://... 或 assets/players/...；注意仅存当前浏览器，跨设备请点「卡面备份」导入导出）：`,
     current
   );
   if (input === null) return;
@@ -623,7 +682,7 @@ function ensureAvatarBackupButton() {
   btn.onclick = () => {
     const exported = JSON.stringify(state.cardPrefs, null, 2);
     const next = window.prompt(
-      "当前卡面映射 JSON（复制可备份；粘贴新 JSON 可覆盖导入）：",
+      "跨设备同步卡面 JSON（电脑复制，手机粘贴导入覆盖）：",
       exported
     );
     if (next === null) return;
@@ -800,7 +859,7 @@ function updateDetailHeader() {
   if (!node) return;
   const online = isNodeOnline(node.uuid);
   const days = getRemainDays(node.expired_at);
-  document.getElementById("detail-title").textContent = `${node.name || "节点"} (${online ? "在线" : "离线"})`;
+  document.getElementById("detail-title").textContent = `${node.name || "球星节点"} (${online ? "首发" : "替补"})`;
   document.getElementById("detail-meta").textContent =
     `${fmtRegionLabel(node.region)} · ${node.cpu_cores || 0} vCPU · ${fmtBytes(node.mem_total)} 内存 · ${days !== null ? `剩 ${days} 天` : "长期"} · ${node.os || "-"}`;
 }
@@ -844,7 +903,7 @@ function renderDetailTab() {
         <div class="d-kpi"><small>CPU 使用率</small><strong>${cpu.toFixed(2)}%</strong></div>
         <div class="d-kpi"><small>内存使用</small><strong>${fmtBytes(mem.used)} / ${fmtBytes(mem.total)}</strong></div>
         <div class="d-kpi"><small>磁盘使用</small><strong>${fmtBytes(disk.used)} / ${fmtBytes(disk.total)}</strong></div>
-        <div class="d-kpi"><small>到期剩余</small><strong style="color:${days !== null && days <= 10 ? "var(--bad)" : "var(--accent)"}">${days === null ? "长期" : `${days} 天`}</strong></div>
+        <div class="d-kpi"><small>合同剩余</small><strong style="color:${days !== null && days <= 10 ? "var(--bad)" : "var(--accent)"}">${days === null ? "长期" : `${days} 天`}</strong></div>
       </div>
       <div class="chart-box">
         <div class="chart-title"><span>CPU & 内存趋势（近 ${hours} 小时 · 鼠标悬停瞄准）</span></div>
@@ -864,7 +923,7 @@ function renderDetailTab() {
       </div>
       <div class="d-grid-2">
         <div class="chart-box" style="margin:0;">
-          <div class="chart-title"><span>流量与续费</span></div>
+          <div class="chart-title"><span>流量与合同</span></div>
           <table class="info-table">
             <tr><td>已用流量</td><td>${fmtBytes(traf.used)}</td></tr>
             <tr><td>流量限额</td><td>${traf.limit > 0 ? fmtBytes(traf.limit) : "不限"}</td></tr>
@@ -1066,6 +1125,8 @@ function bindEvents() {
 }
 
 async function boot() {
+  injectCompactStyles();
+  applyNbaBranding();
   applyTheme();
   try {
     state.nodes = await fetchNodes();
