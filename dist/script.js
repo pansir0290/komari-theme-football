@@ -236,8 +236,8 @@ function injectStyles() {
       background: var(--nba-surface) !important;
       border: 1px solid var(--nba-border) !important;
       color: var(--nba-text) !important;
-      padding: 8px !important;
-      gap: 6px !important;
+      padding: 7px !important;
+      gap: 5px !important;
       border-radius: 12px !important;
       min-width: 0 !important;
       overflow: hidden !important;
@@ -262,14 +262,14 @@ function injectStyles() {
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 4px 8px;
+      padding: 3.5px 7px;
       border-radius: 8px;
       background: var(--nba-surface-2);
       border: 1px solid var(--nba-border);
       border-left: 3.5px solid var(--nba-accent);
     }
     .nba-node-name {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 900;
       color: var(--nba-text);
       white-space: nowrap;
@@ -278,7 +278,7 @@ function injectStyles() {
       min-width: 0;
     }
     .nba-node-reg {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 800;
       padding: 1px 5px;
       border-radius: 5px;
@@ -288,11 +288,11 @@ function injectStyles() {
     }
     body:not(.light) .nba-node-reg { color: #fbbf24; }
 
-    /* 盾牌居左放大 + 右侧竖放 CPU/内存/存储/负载 */
+    /* 盾牌居左放大（约 58%~62% 宽），右侧紧凑竖放 CPU/内存/存储/负载 */
     .nba-hero-row {
       display: grid;
-      grid-template-columns: 146px minmax(0, 1fr);
-      gap: 8px;
+      grid-template-columns: minmax(192px, 1.58fr) minmax(108px, 1fr);
+      gap: 6px;
       align-items: stretch;
       min-width: 0;
     }
@@ -301,25 +301,31 @@ function injectStyles() {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 0;
       min-width: 0;
+    }
+    .nba-shield-box svg {
+      width: 100% !important;
+      height: 236px !important;
+      aspect-ratio: 280 / 360;
+      display: block;
     }
     .nba-spec-stack {
       position: absolute;
       left: 0;
-      top: 10px;
+      top: 8px;
       z-index: 4;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      font-size: 8px;
+      gap: 1.5px;
+      font-size: 7.5px;
       font-weight: 800;
       color: #f8fafc;
     }
     .nba-spec-stack span {
       background: rgba(9, 13, 22, 0.88);
       border: 1px solid var(--nba-accent);
-      padding: 1px 4px;
+      padding: 0.5px 3.5px;
       border-radius: 4px;
       line-height: 1.25;
     }
@@ -327,43 +333,44 @@ function injectStyles() {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 4px;
+      gap: 3px;
       min-width: 0;
     }
     .nba-metric-tile {
       flex: 1 1 0;
       background: var(--nba-subbox);
       border: 1px solid var(--nba-border);
-      border-radius: 8px;
-      padding: 4px 7px;
+      border-radius: 6px;
+      padding: 2.5px 5.5px;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 3px;
+      gap: 2px;
       min-width: 0;
     }
     .nba-metric-head {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 4px;
-      font-size: 10px;
+      gap: 3px;
+      font-size: 9px;
       color: var(--nba-text);
     }
     .nba-metric-head span { color: var(--nba-muted); font-weight: 700; }
-    .nba-metric-head b { font-size: 11px; font-weight: 900; }
+    .nba-metric-head b { font-size: 10px; font-weight: 900; }
+    .r-bar { height: 4px !important; }
     .nba-mini-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 3px;
-      font-size: 8.5px;
+      gap: 2px;
+      font-size: 7.5px;
       font-weight: 700;
-      margin-top: 1px;
+      margin-top: 0;
     }
     .nba-mini-tags span {
       background: var(--nba-surface-2);
       border: 1px solid var(--nba-border);
-      padding: 1px 4px;
+      padding: 0.5px 3px;
       border-radius: 4px;
       white-space: nowrap;
     }
@@ -374,8 +381,8 @@ function injectStyles() {
       justify-content: space-between !important;
       gap: 4px !important;
       min-width: 0 !important;
-      font-size: 10px !important;
-      padding: 3px 6px !important;
+      font-size: 9.5px !important;
+      padding: 2.5px 6px !important;
       border-radius: 7px;
       background: var(--nba-subbox);
       border: 1px solid var(--nba-border);
@@ -396,14 +403,15 @@ function injectStyles() {
       background: var(--nba-subbox) !important;
       border: 1px solid var(--nba-border) !important;
       border-radius: 7px !important;
-      padding: 4px 7px !important;
+      padding: 2.5px 6px !important;
+      font-size: 9.5px !important;
     }
     .traf-top {
       display: flex !important;
       justify-content: space-between !important;
       align-items: center !important;
       gap: 6px !important;
-      font-size: 10px !important;
+      font-size: 9.5px !important;
     }
     .traf-top > span:last-child {
       white-space: nowrap !important;
@@ -411,21 +419,21 @@ function injectStyles() {
       text-overflow: ellipsis !important;
       max-width: 68%;
     }
-    .traf-blocks { margin-top: 3px !important; height: 5px !important; }
+    .traf-blocks { margin-top: 2.5px !important; height: 4.5px !important; }
 
     .ping-list {
       display: flex !important;
       flex-direction: column !important;
-      gap: 2.5px !important;
+      gap: 1.5px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
     .ping-row {
       display: grid !important;
-      grid-template-columns: minmax(0, 1fr) auto auto 64px !important;
+      grid-template-columns: minmax(0, 1fr) auto auto 54px !important;
       align-items: center !important;
       gap: 4px !important;
-      font-size: 10px !important;
+      font-size: 9.5px !important;
       min-width: 0 !important;
       overflow: hidden !important;
       color: var(--nba-text) !important;
@@ -439,14 +447,14 @@ function injectStyles() {
       display: grid !important;
       grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
       gap: 1px !important;
-      width: 64px !important;
+      width: 54px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
     .ping-row .blocks i {
       display: block !important;
       width: 100% !important;
-      height: 7px !important;
+      height: 5.5px !important;
       border-radius: 1px !important;
       background: rgba(148, 163, 184, 0.28) !important;
     }
@@ -457,12 +465,12 @@ function injectStyles() {
       margin-top: auto !important;
       color: var(--nba-muted) !important;
       border-top: 1px solid var(--nba-border) !important;
-      padding-top: 5px !important;
+      padding-top: 4px !important;
       display: flex !important;
       justify-content: space-between !important;
       align-items: center !important;
       gap: 6px !important;
-      font-size: 10px !important;
+      font-size: 9.5px !important;
     }
     .nc-foot .due-urgent-text { color: #ef4444 !important; font-weight: 800 !important; }
 
@@ -586,7 +594,8 @@ function injectStyles() {
     @media (max-width: 768px) {
       #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
-      .nba-hero-row { grid-template-columns: 128px minmax(0, 1fr); }
+      .nba-hero-row { grid-template-columns: minmax(168px, 1.55fr) minmax(100px, 1fr); }
+      .nba-shield-box svg { height: 206px !important; }
       #nba-detail-page { padding: 10px 10px 16px; min-height: calc(100dvh - 52px); }
     }
   `;
@@ -1152,7 +1161,7 @@ function renderSquad() {
               <span>${memGb}G</span>
               <span>${diskGb}G</span>
             </div>
-            <svg viewBox="0 0 280 360" style="width:100%;height:186px;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 5px 10px ${skin.glow});">
+            <svg viewBox="0 0 280 360" style="filter:drop-shadow(0 5px 10px ${skin.glow});">
               <defs>
                 <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
                 <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1192,11 +1201,6 @@ function renderSquad() {
               <span style="color:#d97706;">${osShort}</span>
             </div>
           </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;color:var(--nba-muted);">
-          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(skin.label)} · ${esc(n.cpu_name || "未知")}</span>
-          <span style="flex-shrink:0;">${priceText}</span>
         </div>
 
         <div class="net-row">
