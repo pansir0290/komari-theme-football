@@ -2,6 +2,12 @@ const API_BASE = "";
 const THEME_KEY = "komari_football_theme_v1";
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
+// 自定义球员立绘映射：可填 "assets/players/jp.png" 或完整图片链接；留空则显示球衣图标
+const PLAYER_AVATARS = {
+  // "节点uuid": "assets/players/messi.png",
+  // "Nobrandjp": "assets/players/jp.png",
+};
+
 const REGION_NAMES = {
   HK: "香港", JP: "日本", SG: "新加坡", TW: "台湾", KR: "韩国", CN: "中国",
   US: "美国", CA: "加拿大", BR: "巴西", DE: "德国", GB: "英国", UK: "英国",
@@ -120,6 +126,10 @@ function positionTag(node) {
   if (memGb >= 8 || cores >= 8) return "ST";
   if (memGb >= 2 || cores >= 2) return "CM";
   return "CB";
+}
+
+function getAvatarUrl(node) {
+  return PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
 }
 
 function jerseySvg() {
@@ -351,6 +361,7 @@ function renderSquad() {
     const online = Boolean(live);
     const ovr = calcOvr(n, live);
     const pos = positionTag(n);
+    const avatarUrl = getAvatarUrl(n);
     const cpu = getCpuPct(live);
     const mem = getMemInfo(n, live);
     const disk = getDiskInfo(n, live);
@@ -395,16 +406,20 @@ function renderSquad() {
 
     const trafBlocksOn = Math.round((traf.pct / 100) * 20);
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
+    const portraitHtml = avatarUrl
+      ? `<img class="fut-portrait" src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" onerror="this.remove()" />`
+      : "";
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
         <div class="fut-banner ${cardTierClass(ovr, online)}">
+          ${portraitHtml}
           <div class="fut-left">
             <div class="fut-ovr-box">
               <div class="fut-ovr">${ovr}</div>
               <div class="fut-pos">${pos}</div>
             </div>
-            ${jerseySvg()}
+            ${avatarUrl ? "" : jerseySvg()}
             <div class="fut-identity">
               <div class="fut-name">${esc(n.name || "未命名")}</div>
               <div class="fut-sub">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
@@ -462,7 +477,6 @@ function renderSquad() {
   }).join("");
 }
 
-/* 时间对齐 + 虚线十字准星 + Tooltip 的交互折线图 */
 function toEpoch(ts) {
   const t = typeof ts === "number" ? (ts > 1e12 ? ts : ts * 1000) : Date.parse(ts);
   return Number.isNaN(t) ? null : t;
@@ -484,11 +498,9 @@ function renderInteractiveChart(chartId, seriesList, unit = "", decimals = 1, mi
   const minT = Math.min(...allTimes);
   const maxT = Math.max(...allTimes);
   const spanT = Math.max(1, maxT - minT);
-
   const minY = minZero ? 0 : Math.min(...allVals);
   const maxY = Math.max(...allVals, minY + 1);
   const rangeY = maxY - minY || 1;
-
   const xOf = (t) => padL + ((t - minT) / spanT) * (W - padL - padR);
   const yOf = (v) => padT + (H - padT - padB) * (1 - (v - minY) / rangeY);
 
@@ -589,8 +601,8 @@ window.handleChartHover = function (ev, chartId) {
 };
 
 window.hideChartHover = function (chartId) {
-  const vline = document.getElementById(`${chartId}-vline`);
-  const dotsEl = document.getElementById(`${chartId}-dots`);
+  const vline = chartId ? document.getElementById(`${chartId}-vline`) : null;
+  const dotsEl = chartId ? document.getElementById(`${chartId}-dots`) : null;
   const tip = document.getElementById("chart-tooltip");
   if (vline) vline.setAttribute("opacity", "0");
   if (dotsEl) dotsEl.innerHTML = "";
@@ -716,7 +728,6 @@ function renderDetailTab() {
       const avg = valid.length ? valid.reduce((s, r) => s + Number(r.value), 0) / valid.length : 0;
       const loss = list.length ? (list.filter((r) => Number(r.value) < 0).length / list.length) * 100 : 0;
 
-      // 按 5 分钟桶计算滚动丢包率曲线，和 RTT 时间轴对齐
       const bucketMs = 5 * 60 * 1000;
       const buckets = new Map();
       for (const r of list) {
