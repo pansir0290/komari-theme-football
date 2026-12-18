@@ -181,13 +181,18 @@ function injectStyles() {
     body.nba-detail-mode #squad-grid,
     body.nba-detail-mode #region-tabs,
     body.nba-detail-mode #kpi-grid,
-    body.nba-detail-mode #expiry-banner {
+    body.nba-detail-mode #expiry-banner,
+    body.nba-detail-mode #nba-unified-toolbar {
       display: none !important;
     }
 
+    /* 原独立地区 tab 行隐藏，整合进地区下拉框 */
+    #region-tabs { display: none !important; }
+
+    /* KPI 一行四列（严格：首发阵容 / 实时上行 / 实时下行 / 累计流量） */
     #kpi-grid {
       display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
       gap: 8px !important;
     }
     .kpi {
@@ -195,23 +200,73 @@ function injectStyles() {
       border: 1px solid var(--nba-border) !important;
       color: var(--nba-text) !important;
       border-radius: 10px !important;
-      padding: 8px 12px !important;
+      padding: 7px 11px !important;
       display: flex !important;
       flex-direction: row !important;
-      align-items: baseline !important;
+      align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
+      min-width: 0 !important;
     }
     .kpi .label { color: var(--nba-muted) !important; font-size: 11.5px !important; white-space: nowrap; }
-    .kpi .val { font-size: 15px !important; font-weight: 800 !important; white-space: nowrap; }
+    .kpi .val { font-size: 14px !important; font-weight: 800 !important; white-space: nowrap; }
     .kpi .sub { display: none !important; }
+
+    /* 整合后的单行筛选工具栏 */
+    #nba-unified-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--nba-surface);
+      border: 1px solid var(--nba-border);
+    }
+    .nba-filter-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .nba-filter-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .nba-select {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid var(--nba-border);
+      background: var(--nba-surface-2);
+      color: var(--nba-text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nba-search {
+      height: 30px;
+      width: 190px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--nba-border);
+      background: var(--nba-surface-2);
+      color: var(--nba-text);
+      font-size: 12px;
+      outline: none;
+    }
+    .nba-search:focus { border-color: var(--nba-accent); }
 
     #expiry-banner.show {
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
-      padding: 8px 12px !important;
+      padding: 7px 12px !important;
       border-radius: 10px !important;
       background: var(--nba-danger-bg) !important;
       border: 1px solid var(--nba-danger-border) !important;
@@ -288,7 +343,6 @@ function injectStyles() {
     }
     body:not(.light) .nba-node-reg { color: #fbbf24; }
 
-    /* 盾牌居左放大（约 58%~62% 宽），右侧紧凑竖放 CPU/内存/存储/负载 */
     .nba-hero-row {
       display: grid;
       grid-template-columns: minmax(192px, 1.58fr) minmax(108px, 1fr);
@@ -586,6 +640,7 @@ function injectStyles() {
 
     @media (max-width: 1279px) and (min-width: 769px) {
       #squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     }
     @media (max-width: 980px) {
       .dp-layout { grid-template-columns: 1fr; align-items: start; }
@@ -596,6 +651,7 @@ function injectStyles() {
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
       .nba-hero-row { grid-template-columns: minmax(168px, 1.55fr) minmax(100px, 1fr); }
       .nba-shield-box svg { height: 206px !important; }
+      .nba-search { width: 100%; }
       #nba-detail-page { padding: 10px 10px 16px; min-height: calc(100dvh - 52px); }
     }
   `;
@@ -975,21 +1031,57 @@ function renderExpiryBanner() {
   }
 }
 
+function ensureUnifiedToolbar() {
+  const squadGrid = document.getElementById("squad-grid");
+  if (!squadGrid || !squadGrid.parentElement) return;
+  let bar = document.getElementById("nba-unified-toolbar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "nba-unified-toolbar";
+    bar.innerHTML = `
+      <div class="nba-filter-left">
+        <button type="button" class="dp-chip" data-status="all">全部</button>
+        <button type="button" class="dp-chip" data-status="online">在线</button>
+        <button type="button" class="dp-chip" data-status="offline">离线</button>
+        <button type="button" class="dp-chip" data-status="expiring">10天内到期</button>
+        <select id="nba-region-select" class="nba-select" title="按地区筛选"></select>
+      </div>
+      <div class="nba-filter-right">
+        <input id="nba-search-input" class="nba-search" type="search" placeholder="搜索节点 / 地区 / CPU..." />
+        <select id="nba-sort-select" class="nba-select" title="排序方式">
+          <option value="due">到期优先</option>
+          <option value="online">在线优先</option>
+          <option value="cpu">CPU 降序</option>
+          <option value="ovr">评分降序</option>
+          <option value="name">名称排序</option>
+        </select>
+      </div>
+    `;
+    squadGrid.parentElement.insertBefore(bar, squadGrid);
+  }
+}
+
 function renderTabs() {
+  ensureUnifiedToolbar();
   const counts = { ALL: state.nodes.length };
   for (const n of state.nodes) {
     const code = extractRegionCode(n.region);
     counts[code] = (counts[code] || 0) + 1;
   }
   const codes = Object.keys(counts).filter((k) => k !== "ALL").sort((a, b) => counts[b] - counts[a]);
-  const tabs = ["ALL", ...codes];
-  const el = document.getElementById("region-tabs");
-  if (!el) return;
-  el.innerHTML = tabs.map((t) => `
-    <button class="tab ${state.region === t ? "active" : ""}" data-region="${esc(t)}">
-      ${t === "ALL" ? "全联盟" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
-    </button>
-  `).join("");
+  const options = ["ALL", ...codes];
+
+  const sel = document.getElementById("nba-region-select");
+  if (sel) {
+    sel.innerHTML = options.map((t) => `
+      <option value="${esc(t)}" ${state.region === t ? "selected" : ""}>
+        ${t === "ALL" ? "全联盟" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
+      </option>
+    `).join("");
+  }
+
+  const sortSel = document.getElementById("nba-sort-select");
+  if (sortSel && sortSel.value !== state.sort) sortSel.value = state.sort;
 }
 
 function syncStatusFilterUi() {
@@ -1013,11 +1105,12 @@ function renderKpi(list) {
   }
   const el = document.getElementById("kpi-grid");
   if (!el) return;
+  // 严格按：首发阵容 / 实时上行 / 实时下行 / 累计流量
   el.innerHTML = `
     <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:#10b981">${onlineCount}/${list.length}</div></div>
-    <div class="kpi"><div class="label">累计流量</div><div class="val">${fmtBytes(totalTraffic)}</div></div>
     <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div></div>
     <div class="kpi"><div class="label">实时下行</div><div class="val">${fmtSpeed(totalDown)}</div></div>
+    <div class="kpi"><div class="label">累计流量</div><div class="val">${fmtBytes(totalTraffic)}</div></div>
   `;
 }
 
@@ -1031,7 +1124,7 @@ function filteredNodes() {
     if (state.status === "offline" && online) return false;
     if (state.status === "expiring" && !(days !== null && days <= 10)) return false;
     if (q) {
-      const hay = `${n.name || ""} ${n.region || ""} ${n.cpu_name || ""} ${n.os || ""}`.toLowerCase();
+      const hay = `${n.name || ""} ${n.region || ""} ${extractRegionCode(n.region)} ${n.cpu_name || ""} ${n.os || ""} ${n.arch || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1056,6 +1149,7 @@ function barColor(pct) {
 }
 
 function renderSquad() {
+  ensureUnifiedToolbar();
   syncStatusFilterUi();
   const list = filteredNodes();
   renderKpi(list);
@@ -1922,6 +2016,15 @@ function syncRouteFromHash() {
   if (state.detail.uuid) backToHome(false);
 }
 
+function handleSearchInput(val) {
+  state.search = String(val ?? "");
+  const nbaInput = document.getElementById("nba-search-input");
+  const legacyInput = document.getElementById("filter-search");
+  if (nbaInput && nbaInput.value !== state.search) nbaInput.value = state.search;
+  if (legacyInput && legacyInput.value !== state.search) legacyInput.value = state.search;
+  if (!state.detail.uuid) renderSquad();
+}
+
 function bindEvents() {
   document.getElementById("btn-theme")?.addEventListener("click", () => {
     state.theme = state.theme === "light" ? "dark" : "light";
@@ -1934,13 +2037,35 @@ function bindEvents() {
     else await refreshAllCardPings();
   });
 
-  document.getElementById("region-tabs")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-region]");
-    if (!btn) return;
-    state.region = btn.getAttribute("data-region") || "ALL";
-    renderTabs();
-    renderSquad();
+  document.addEventListener("change", (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.id === "nba-region-select") {
+      state.region = target.value || "ALL";
+      renderSquad();
+    } else if (target.id === "nba-sort-select" || target.id === "filter-sort") {
+      state.sort = target.value || "due";
+      const other = target.id === "nba-sort-select" ? document.getElementById("filter-sort") : document.getElementById("nba-sort-select");
+      if (other && other.value !== state.sort) other.value = state.sort;
+      renderSquad();
+    } else if (target.id === "filter-status") {
+      state.status = target.value || "all";
+      renderSquad();
+    }
   });
+
+  document.addEventListener("input", (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (
+      target.id === "nba-search-input" ||
+      target.id === "filter-search" ||
+      target.type === "search" ||
+      /搜索/.test(target.placeholder || "")
+    ) {
+      handleSearchInput(target.value);
+    }
+  }, true);
 
   document.addEventListener("click", (e) => {
     const statusBtn = e.target.closest("[data-status]");
@@ -1948,10 +2073,6 @@ function bindEvents() {
     state.status = statusBtn.getAttribute("data-status") || "all";
     renderSquad();
   });
-
-  document.getElementById("filter-status")?.addEventListener("change", (e) => { state.status = e.target.value; renderSquad(); });
-  document.getElementById("filter-sort")?.addEventListener("change", (e) => { state.sort = e.target.value; renderSquad(); });
-  document.getElementById("filter-search")?.addEventListener("input", (e) => { state.search = e.target.value; renderSquad(); });
 
   document.getElementById("squad-grid")?.addEventListener("click", (e) => {
     const editBtn = e.target.closest("[data-edit-avatar]");
@@ -1975,6 +2096,7 @@ async function boot() {
   injectStyles();
   applyNbaBranding();
   applyTheme();
+  ensureUnifiedToolbar();
   ensureAvatarBackupButton();
   bindEvents();
 
