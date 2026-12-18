@@ -8,6 +8,8 @@ const REGION_NAMES = {
   FR: "法国", NL: "荷兰", CH: "瑞士", SE: "瑞典", FI: "芬兰", AU: "澳大利亚",
 };
 
+const chartRegistry = {};
+
 const state = {
   nodes: [],
   liveMap: {},
@@ -51,9 +53,7 @@ function fmtBytes(bytes) {
   return (n / Math.pow(k, i)).toFixed(i >= 3 ? 2 : 1) + " " + units[i];
 }
 
-function fmtSpeed(bytesPerSec) {
-  return fmtBytes(bytesPerSec) + "/s";
-}
+function fmtSpeed(bytesPerSec) { return fmtBytes(bytesPerSec) + "/s"; }
 
 function fmtUptime(sec) {
   const s = Number(sec) || 0;
@@ -82,7 +82,6 @@ function fmtCycle(days) {
   return d ? `${d}天` : "周期";
 }
 
-/* 兼容国旗 Emoji / 国家名 / 二字区号 */
 function extractRegionCode(region = "") {
   const raw = String(region).trim();
   const upper = raw.toUpperCase();
@@ -111,34 +110,29 @@ function fmtRegionLabel(region = "") {
 function calcOvr(node, live) {
   const cores = Number(node.cpu_cores) || 1;
   const memGb = (Number(node.mem_total) || 0) / 1e9;
-  const onlineBonus = live ? 6 : -10;
-  return Math.max(45, Math.min(99, Math.round(64 + Math.min(18, cores * 2.2) + Math.min(13, memGb * 1.1) + onlineBonus)));
+  const bonus = live ? 6 : -10;
+  return Math.max(45, Math.min(99, Math.round(64 + Math.min(18, cores * 2.2) + Math.min(13, memGb * 1.1) + bonus)));
 }
 
 function positionTag(node) {
   const cores = Number(node.cpu_cores) || 1;
   const memGb = (Number(node.mem_total) || 0) / 1e9;
-  if (memGb >= 8 || cores >= 8) return "ST 前锋";
-  if (memGb >= 2 || cores >= 2) return "CM 中场";
-  return "CB 后卫";
+  if (memGb >= 8 || cores >= 8) return "ST";
+  if (memGb >= 2 || cores >= 2) return "CM";
+  return "CB";
 }
 
-function miniJerseySvg() {
+function jerseySvg() {
   return `
-    <svg class="jersey-mini" viewBox="0 0 120 120" fill="none">
+    <svg class="fut-jersey" viewBox="0 0 120 120" fill="none">
       <path d="M36 18 L48 12 L60 20 L72 12 L84 18 L106 34 L94 54 L84 46 L84 106 L36 106 L36 46 L26 54 L14 34 Z"
-            fill="rgba(245,158,11,0.22)" stroke="#f59e0b" stroke-width="6" stroke-linejoin="round"/>
+            fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.85)" stroke-width="5" stroke-linejoin="round"/>
     </svg>
   `;
 }
 
-function isNodeOnline(uuid) {
-  return Boolean(state.liveMap[uuid]);
-}
-
-function getCpuPct(live) {
-  return Number(live?.cpu?.usage ?? 0);
-}
+function isNodeOnline(uuid) { return Boolean(state.liveMap[uuid]); }
+function getCpuPct(live) { return Number(live?.cpu?.usage ?? 0); }
 
 function getMemInfo(node, live) {
   const used = Number(live?.ram?.used ?? 0);
@@ -175,9 +169,7 @@ function setWsStatus(status, text) {
 }
 
 function connectWs() {
-  if (state.ws) {
-    try { state.ws.close(); } catch {}
-  }
+  if (state.ws) { try { state.ws.close(); } catch {} }
   const baseUrl = API_BASE ? new URL(API_BASE) : window.location;
   const proto = baseUrl.protocol === "https:" ? "wss:" : "ws:";
   try {
@@ -187,9 +179,7 @@ function connectWs() {
       setWsStatus("on", `实时连接中 · ${state.nodes.length} 台节点`);
       ws.send("get");
       clearInterval(state.wsTimer);
-      state.wsTimer = setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send("get");
-      }, 2000);
+      state.wsTimer = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send("get"); }, 2000);
     };
     ws.onmessage = (ev) => {
       try {
@@ -198,9 +188,7 @@ function connectWs() {
         if (msg?.status === "success" && data?.data) {
           const onlineIds = Array.isArray(data.online) ? data.online : Object.keys(data.data);
           const nextMap = {};
-          for (const id of onlineIds) {
-            if (data.data[id]) nextMap[id] = data.data[id];
-          }
+          for (const id of onlineIds) { if (data.data[id]) nextMap[id] = data.data[id]; }
           state.liveMap = nextMap;
           renderExpiryBanner();
           renderKpi(filteredNodes());
@@ -268,16 +256,11 @@ function renderExpiryBanner() {
     .map((n) => ({ n, days: getRemainDays(n.expired_at) }))
     .filter((x) => x.days !== null && x.days <= 10)
     .sort((a, b) => a.days - b.days);
-
-  if (!urgentList.length) {
-    banner.classList.remove("show");
-    return;
-  }
+  if (!urgentList.length) { banner.classList.remove("show"); return; }
   banner.classList.add("show");
   document.getElementById("expiry-count").textContent = `⚠️ ${urgentList.length} 台 10 天内到期`;
   document.getElementById("expiry-names").textContent = urgentList
-    .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`)
-    .join(" · ");
+    .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`).join(" · ");
 }
 
 function renderTabs() {
@@ -302,8 +285,7 @@ function renderKpi(list) {
     const live = state.liveMap[n.uuid];
     const m = getMemInfo(n, live);
     const t = getTrafficInfo(n, live);
-    totalMem += m.total;
-    usedMem += m.used;
+    totalMem += m.total; usedMem += m.used;
     totalUp += Number(live?.network?.up ?? 0);
     totalDown += Number(live?.network?.down ?? 0);
     totalTraffic += t.used;
@@ -336,6 +318,7 @@ function filteredNodes() {
   list.sort((a, b) => {
     if (state.sort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
     if (state.sort === "cpu") return getCpuPct(state.liveMap[b.uuid]) - getCpuPct(state.liveMap[a.uuid]);
+    if (state.sort === "ovr") return calcOvr(b, state.liveMap[b.uuid]) - calcOvr(a, state.liveMap[a.uuid]);
     if (state.sort === "online") return Number(isNodeOnline(b.uuid)) - Number(isNodeOnline(a.uuid));
     const da = getRemainDays(a.expired_at);
     const db = getRemainDays(b.expired_at);
@@ -350,18 +333,24 @@ function barColor(pct) {
   return "var(--ok)";
 }
 
+function cardTierClass(ovr, online) {
+  if (!online) return "tier-off";
+  if (ovr >= 82) return "tier-gold";
+  if (ovr >= 74) return "tier-toty";
+  return "tier-emerald";
+}
+
 function renderSquad() {
   const list = filteredNodes();
   renderKpi(list);
   const grid = document.getElementById("squad-grid");
-  if (!list.length) {
-    grid.innerHTML = `<div class="empty">没有匹配的节点</div>`;
-    return;
-  }
+  if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的节点</div>`; return; }
 
   grid.innerHTML = list.map((n) => {
     const live = state.liveMap[n.uuid];
     const online = Boolean(live);
+    const ovr = calcOvr(n, live);
+    const pos = positionTag(n);
     const cpu = getCpuPct(live);
     const mem = getMemInfo(n, live);
     const disk = getDiskInfo(n, live);
@@ -370,12 +359,11 @@ function renderSquad() {
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
     const days = getRemainDays(n.expired_at);
-    const ovr = calcOvr(n, live);
 
     let dueClass = "";
     let dueText = "长期";
     if (days !== null) {
-      if (days <= 0) { dueClass = "urgent"; dueText = `已过期 ${Math.abs(days)}天`; }
+      if (days <= 0) { dueClass = "urgent"; dueText = `过期 ${Math.abs(days)}天`; }
       else if (days <= 10) { dueClass = "urgent"; dueText = `剩 ${days}天`; }
       else if (days <= 30) { dueClass = "soon"; dueText = `剩 ${days}天`; }
       else { dueText = `剩 ${days}天`; }
@@ -410,25 +398,22 @@ function renderSquad() {
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div class="nc-head">
-          <div class="nc-title-wrap">
-            <span class="ovr-badge">${ovr}</span>
-            <span class="nc-region">${esc(extractRegionCode(n.region))}</span>
-            <span class="nc-name">${esc(n.name || "未命名")}</span>
+        <div class="fut-banner ${cardTierClass(ovr, online)}">
+          <div class="fut-left">
+            <div class="fut-ovr-box">
+              <div class="fut-ovr">${ovr}</div>
+              <div class="fut-pos">${pos}</div>
+            </div>
+            ${jerseySvg()}
+            <div class="fut-identity">
+              <div class="fut-name">${esc(n.name || "未命名")}</div>
+              <div class="fut-sub">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
+            </div>
           </div>
           <div class="nc-badges">
             <span class="due-tag ${dueClass}">${esc(dueText)}</span>
             <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
           </div>
-        </div>
-
-        <div class="pitch-strip">
-          <div class="pitch-left">
-            ${miniJerseySvg()}
-            <span class="pitch-pos">${positionTag(n)}</span>
-            <span class="pitch-cpu">${esc(n.cpu_name || "未知引擎")}</span>
-          </div>
-          <span style="color:var(--muted);flex-shrink:0;">${n.cpu_cores || 0}C</span>
         </div>
 
         <div class="res-grid">
@@ -477,7 +462,141 @@ function renderSquad() {
   }).join("");
 }
 
-/* 路由切换：全屏详情页 <-> 首页 */
+/* 时间对齐 + 虚线十字准星 + Tooltip 的交互折线图 */
+function toEpoch(ts) {
+  const t = typeof ts === "number" ? (ts > 1e12 ? ts : ts * 1000) : Date.parse(ts);
+  return Number.isNaN(t) ? null : t;
+}
+
+function fmtAxisTime(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function renderInteractiveChart(chartId, seriesList, unit = "", decimals = 1, minZero = true) {
+  const W = 940, H = 225, padL = 56, padR = 16, padT = 16, padB = 28;
+  const allTimes = seriesList.flatMap((s) => s.points.map((p) => p.t)).filter((t) => t !== null);
+  const allVals = seriesList.flatMap((s) => s.points.map((p) => p.y)).filter((v) => v !== null && !Number.isNaN(v));
+
+  if (!allTimes.length || !allVals.length) {
+    return `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ${W} ${H}"><text x="50%" y="50%" text-anchor="middle" fill="#8e99ab" font-size="13">暂无该时段数据</text></svg></div>`;
+  }
+
+  const minT = Math.min(...allTimes);
+  const maxT = Math.max(...allTimes);
+  const spanT = Math.max(1, maxT - minT);
+
+  const minY = minZero ? 0 : Math.min(...allVals);
+  const maxY = Math.max(...allVals, minY + 1);
+  const rangeY = maxY - minY || 1;
+
+  const xOf = (t) => padL + ((t - minT) / spanT) * (W - padL - padR);
+  const yOf = (v) => padT + (H - padT - padB) * (1 - (v - minY) / rangeY);
+
+  const yGrid = [0, 0.25, 0.5, 0.75, 1].map((g) => {
+    const val = minY + rangeY * g;
+    const y = padT + (H - padT - padB) * (1 - g);
+    return `
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.18)" />
+      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#8e99ab" font-size="10">${val.toFixed(val >= 100 ? 0 : decimals)}${unit}</text>
+    `;
+  }).join("");
+
+  const polylines = seriesList.map((s) => {
+    const sorted = [...s.points].filter((p) => p.t !== null).sort((a, b) => a.t - b.t);
+    const pts = sorted
+      .filter((p) => p.y !== null && !Number.isNaN(p.y))
+      .map((p) => `${xOf(p.t).toFixed(1)},${yOf(p.y).toFixed(1)}`)
+      .join(" ");
+    return pts ? `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts}" />` : "";
+  }).join("");
+
+  chartRegistry[chartId] = {
+    W, H, padL, padR, padT, padB, minT, maxT, spanT, minY, maxY, rangeY, unit, decimals,
+    series: seriesList.map((s) => ({
+      name: s.name,
+      color: s.color,
+      points: [...s.points].filter((p) => p.t !== null).sort((a, b) => a.t - b.t),
+    })),
+  };
+
+  return `
+    <div class="chart-wrap">
+      <svg class="chart-svg" id="${chartId}" viewBox="0 0 ${W} ${H}"
+           onmousemove="handleChartHover(event, '${chartId}')"
+           onmouseleave="hideChartHover('${chartId}')">
+        ${yGrid}
+        ${polylines}
+        <line id="${chartId}-vline" x1="0" y1="${padT}" x2="0" y2="${H - padB}"
+              stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 4" opacity="0" />
+        <g id="${chartId}-dots"></g>
+        <text x="${padL}" y="${H - 7}" fill="#8e99ab" font-size="10">${esc(fmtAxisTime(minT))}</text>
+        <text x="${W - padR}" y="${H - 7}" text-anchor="end" fill="#8e99ab" font-size="10">${esc(fmtAxisTime(maxT))}</text>
+      </svg>
+    </div>
+  `;
+}
+
+function nearestPoint(points, targetT) {
+  if (!points.length) return null;
+  let best = points[0];
+  let bestDiff = Math.abs(points[0].t - targetT);
+  for (const p of points) {
+    const d = Math.abs(p.t - targetT);
+    if (d < bestDiff) { best = p; bestDiff = d; }
+  }
+  return best;
+}
+
+window.handleChartHover = function (ev, chartId) {
+  const cfg = chartRegistry[chartId];
+  const svg = document.getElementById(chartId);
+  const tip = document.getElementById("chart-tooltip");
+  if (!cfg || !svg || !tip) return;
+
+  const rect = svg.getBoundingClientRect();
+  const relX = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * cfg.W;
+  const clampedX = Math.max(cfg.padL, Math.min(cfg.W - cfg.padR, relX));
+  const targetT = cfg.minT + ((clampedX - cfg.padL) / Math.max(1, cfg.W - cfg.padL - cfg.padR)) * cfg.spanT;
+
+  const vline = document.getElementById(`${chartId}-vline`);
+  const dotsEl = document.getElementById(`${chartId}-dots`);
+  if (vline) {
+    vline.setAttribute("x1", clampedX.toFixed(1));
+    vline.setAttribute("x2", clampedX.toFixed(1));
+    vline.setAttribute("opacity", "0.95");
+  }
+
+  let rowsHtml = "";
+  let dotsHtml = "";
+  for (const s of cfg.series) {
+    const pt = nearestPoint(s.points, targetT);
+    if (!pt) continue;
+    const valStr = pt.y === null || Number.isNaN(pt.y) ? "丢包/超时" : `${pt.y.toFixed(cfg.decimals)}${cfg.unit}`;
+    rowsHtml += `<div class="tt-row"><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.color};margin-right:5px;"></i>${esc(s.name)}</span><b>${esc(valStr)}</b></div>`;
+    if (pt.y !== null && !Number.isNaN(pt.y)) {
+      const cy = cfg.padT + (cfg.H - cfg.padT - cfg.padB) * (1 - (pt.y - cfg.minY) / cfg.rangeY);
+      dotsHtml += `<circle cx="${clampedX.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${s.color}" stroke="#0f172a" stroke-width="1.5" />`;
+    }
+  }
+  if (dotsEl) dotsEl.innerHTML = dotsHtml;
+
+  tip.innerHTML = `<div class="tt-time">${esc(new Date(targetT).toLocaleTimeString())}</div>${rowsHtml}`;
+  tip.style.display = "block";
+  const left = Math.min(window.innerWidth - 210, ev.clientX + 14);
+  const top = Math.min(window.innerHeight - 130, ev.clientY + 14);
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+};
+
+window.hideChartHover = function (chartId) {
+  const vline = document.getElementById(`${chartId}-vline`);
+  const dotsEl = document.getElementById(`${chartId}-dots`);
+  const tip = document.getElementById("chart-tooltip");
+  if (vline) vline.setAttribute("opacity", "0");
+  if (dotsEl) dotsEl.innerHTML = "";
+  if (tip) tip.style.display = "none";
+};
+
 function navigateToDetail(uuid, push = true) {
   state.detail.uuid = uuid;
   if (push) location.hash = `#/node/${encodeURIComponent(uuid)}`;
@@ -489,6 +608,7 @@ function navigateToDetail(uuid, push = true) {
 }
 
 function navigateHome(push = true) {
+  hideChartHover();
   state.detail.uuid = null;
   if (push && location.hash) history.pushState(null, "", location.pathname + location.search);
   document.getElementById("detail-view").classList.remove("active");
@@ -505,68 +625,12 @@ function updateDetailHeader() {
     `${fmtRegionLabel(node.region)} · ${node.cpu_cores || 0} vCPU · ${fmtBytes(node.mem_total)} 内存 · ${days !== null ? `剩 ${days} 天` : "长期"} · ${node.os || "-"}`;
 }
 
-function buildLineChartSvg(seriesList, unit = "", minZero = true) {
-  const W = 900, H = 205, padL = 54, padR = 16, padT = 16, padB = 26;
-  const allVals = seriesList.flatMap((s) => s.points.map((p) => p.y)).filter((v) => v !== null && !Number.isNaN(v));
-  if (!allVals.length) {
-    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}"><text x="50%" y="50%" text-anchor="middle" fill="#8e99ab" font-size="13">暂无该时段数据</text></svg>`;
-  }
-  const minY = minZero ? 0 : Math.min(...allVals);
-  const maxY = Math.max(...allVals, minY + 1);
-  const rangeY = maxY - minY || 1;
-  const maxLen = Math.max(...seriesList.map((s) => s.points.length), 2);
-
-  const yGrid = [0, 0.25, 0.5, 0.75, 1].map((t) => {
-    const val = minY + rangeY * t;
-    const y = padT + (H - padT - padB) * (1 - t);
-    return `
-      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.18)" />
-      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#8e99ab" font-size="10">${val.toFixed(val >= 100 ? 0 : 1)}${unit}</text>
-    `;
-  }).join("");
-
-  const lines = seriesList.map((s) => {
-    const pts = s.points
-      .map((p, i) => {
-        if (p.y === null || Number.isNaN(p.y)) return null;
-        const x = padL + (i / Math.max(1, maxLen - 1)) * (W - padL - padR);
-        const y = padT + (H - padT - padB) * (1 - (p.y - minY) / rangeY);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .filter(Boolean)
-      .join(" ");
-    return pts ? `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts}" />` : "";
-  }).join("");
-
-  const firstTime = seriesList[0]?.points?.[0]?.t || "";
-  const lastTime = seriesList[0]?.points?.[seriesList[0].points.length - 1]?.t || "";
-
-  return `
-    <svg class="chart-svg" viewBox="0 0 ${W} ${H}">
-      ${yGrid}
-      ${lines}
-      <text x="${padL}" y="${H - 6}" fill="#8e99ab" font-size="10">${esc(firstTime)}</text>
-      <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="#8e99ab" font-size="10">${esc(lastTime)}</text>
-    </svg>
-  `;
-}
-
-function fmtShortTime(ts) {
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 async function loadAndRenderDetail() {
   const { uuid, hours } = state.detail;
   const node = state.nodes.find((n) => n.uuid === uuid);
   if (!node) return;
-  const body = document.getElementById("detail-body");
-  body.innerHTML = `<div class="empty">正在拉取最近 ${hours} 小时历史数据...</div>`;
-  const [loadData, pingData] = await Promise.all([
-    fetchLoadRecords(uuid, hours),
-    fetchPingRecords(uuid, hours),
-  ]);
+  document.getElementById("detail-body").innerHTML = `<div class="empty">正在拉取最近 ${hours} 小时历史数据...</div>`;
+  const [loadData, pingData] = await Promise.all([fetchLoadRecords(uuid, hours), fetchPingRecords(uuid, hours)]);
   state.detail.loadData = loadData;
   state.detail.pingData = pingData;
   renderDetailTab();
@@ -587,13 +651,13 @@ function renderDetailTab() {
     const traf = getTrafficInfo(node, live);
     const days = getRemainDays(node.expired_at);
 
-    const cpuPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.cpu ?? 0) }));
+    const cpuPts = recs.map((r) => ({ t: toEpoch(r.time), y: Number(r.cpu ?? 0) }));
     const memPts = recs.map((r) => ({
-      t: fmtShortTime(r.time),
+      t: toEpoch(r.time),
       y: r.ram_total ? (Number(r.ram) / Number(r.ram_total)) * 100 : (node.mem_total ? (Number(r.ram) / node.mem_total) * 100 : 0),
     }));
-    const netUpPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_out ?? 0) / 1024 }));
-    const netDownPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_in ?? 0) / 1024 }));
+    const netUpPts = recs.map((r) => ({ t: toEpoch(r.time), y: Number(r.net_out ?? 0) / 1024 }));
+    const netDownPts = recs.map((r) => ({ t: toEpoch(r.time), y: Number(r.net_in ?? 0) / 1024 }));
 
     body.innerHTML = `
       <div class="d-kpis">
@@ -603,19 +667,19 @@ function renderDetailTab() {
         <div class="d-kpi"><small>到期剩余</small><strong style="color:${days !== null && days <= 10 ? "var(--bad)" : "var(--accent)"}">${days === null ? "长期" : `${days} 天`}</strong></div>
       </div>
       <div class="chart-box">
-        <div class="chart-title"><span>CPU & 内存趋势（近 ${hours} 小时）</span></div>
-        ${buildLineChartSvg([
+        <div class="chart-title"><span>CPU & 内存趋势（近 ${hours} 小时 · 鼠标悬停瞄准）</span></div>
+        ${renderInteractiveChart("chart-load", [
           { name: "CPU", color: "#38bdf8", points: cpuPts },
           { name: "内存", color: "#a855f7", points: memPts },
-        ], "%")}
+        ], "%", 1)}
         <div class="legend"><span><i style="background:#38bdf8"></i>CPU (%)</span><span><i style="background:#a855f7"></i>内存 (%)</span></div>
       </div>
       <div class="chart-box">
         <div class="chart-title"><span>网速趋势（KB/s）</span></div>
-        ${buildLineChartSvg([
+        ${renderInteractiveChart("chart-net", [
           { name: "上行", color: "#22c55e", points: netUpPts },
           { name: "下行", color: "#f59e0b", points: netDownPts },
-        ], "K")}
+        ], "K", 1)}
         <div class="legend"><span><i style="background:#22c55e"></i>上行</span><span><i style="background:#f59e0b"></i>下行</span></div>
       </div>
       <div class="d-grid-2">
@@ -645,16 +709,34 @@ function renderDetailTab() {
   if (tab === "ping") {
     const tasks = pingData?.tasks || [];
     const records = pingData?.records || [];
+
     const stats = tasks.map((t, idx) => {
-      const list = records.filter((r) => r.task_id === t.id);
+      const list = records.filter((r) => r.task_id === t.id).sort((a, b) => toEpoch(a.time) - toEpoch(b.time));
       const valid = list.filter((r) => Number(r.value) >= 0);
       const avg = valid.length ? valid.reduce((s, r) => s + Number(r.value), 0) / valid.length : 0;
       const loss = list.length ? (list.filter((r) => Number(r.value) < 0).length / list.length) * 100 : 0;
+
+      // 按 5 分钟桶计算滚动丢包率曲线，和 RTT 时间轴对齐
+      const bucketMs = 5 * 60 * 1000;
+      const buckets = new Map();
+      for (const r of list) {
+        const ts = toEpoch(r.time);
+        if (ts === null) continue;
+        const k = Math.floor(ts / bucketMs) * bucketMs;
+        const b = buckets.get(k) || { total: 0, fail: 0 };
+        b.total += 1;
+        if (Number(r.value) < 0) b.fail += 1;
+        buckets.set(k, b);
+      }
+      const lossPts = Array.from(buckets.entries()).map(([k, b]) => ({ t: k, y: (b.fail / b.total) * 100 }));
+
       return {
         name: t.name, color: COLORS[idx % COLORS.length], avg, loss,
-        points: list.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.value) >= 0 ? Number(r.value) : null })),
+        rttPts: list.map((r) => ({ t: toEpoch(r.time), y: Number(r.value) >= 0 ? Number(r.value) : null })),
+        lossPts,
       };
     });
+
     const overallAvg = stats.length ? stats.reduce((s, x) => s + x.avg, 0) / stats.length : 0;
     const overallLoss = stats.length ? stats.reduce((s, x) => s + x.loss, 0) / stats.length : 0;
     const maxLoss = stats.length ? Math.max(...stats.map((x) => x.loss)) : 0;
@@ -666,13 +748,23 @@ function renderDetailTab() {
         <div class="d-kpi"><small>平均丢包</small><strong style="color:${overallLoss > 0 ? "var(--warn)" : "var(--ok)"}">${overallLoss.toFixed(2)}%</strong></div>
         <div class="d-kpi"><small>最高单线丢包</small><strong style="color:${maxLoss >= 5 ? "var(--bad)" : "var(--ok)"}">${maxLoss.toFixed(2)}%</strong></div>
       </div>
+
       <div class="chart-box">
-        <div class="chart-title"><span>三网 RTT 延迟趋势（近 ${hours} 小时）</span></div>
-        ${buildLineChartSvg(stats.map((s) => ({ name: s.name, color: s.color, points: s.points })), "ms")}
+        <div class="chart-title"><span>三网 RTT 延迟趋势（近 ${hours} 小时 · 鼠标悬停瞄准）</span></div>
+        ${renderInteractiveChart("chart-ping-rtt", stats.map((s) => ({ name: s.name, color: s.color, points: s.rttPts })), "ms", 1)}
         <div class="legend">
-          ${stats.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}（均 ${s.avg.toFixed(1)}ms / 丢 ${s.loss.toFixed(2)}%）</span>`).join("")}
+          ${stats.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}（均 ${s.avg.toFixed(2)}ms / 丢 ${s.loss.toFixed(2)}%）</span>`).join("")}
         </div>
       </div>
+
+      <div class="chart-box">
+        <div class="chart-title"><span>三网丢包率趋势（5分钟颗粒 · 鼠标悬停瞄准）</span></div>
+        ${renderInteractiveChart("chart-ping-loss", stats.map((s) => ({ name: s.name, color: s.color, points: s.lossPts })), "%", 2)}
+        <div class="legend">
+          ${stats.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}（累计丢包 ${s.loss.toFixed(2)}%）</span>`).join("")}
+        </div>
+      </div>
+
       <div class="chart-box" style="margin:0;">
         <div class="chart-title"><span>线路明细（RTT & 丢包率）</span></div>
         <table class="info-table">
@@ -690,8 +782,8 @@ function renderDetailTab() {
 
   const recs = loadData?.records || [];
   const traf = getTrafficInfo(node, live);
-  const upPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_up ?? 0) / 1e9 }));
-  const downPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_down ?? 0) / 1e9 }));
+  const upPts = recs.map((r) => ({ t: toEpoch(r.time), y: Number(r.net_total_up ?? 0) / 1e9 }));
+  const downPts = recs.map((r) => ({ t: toEpoch(r.time), y: Number(r.net_total_down ?? 0) / 1e9 }));
   body.innerHTML = `
     <div class="d-kpis">
       <div class="d-kpi"><small>累计上行</small><strong>${fmtBytes(traf.up)}</strong></div>
@@ -700,43 +792,31 @@ function renderDetailTab() {
       <div class="d-kpi"><small>限额占比</small><strong>${traf.limit > 0 ? traf.pct.toFixed(2) + "%" : "不限"}</strong></div>
     </div>
     <div class="chart-box" style="margin:0;">
-      <div class="chart-title"><span>累计流量趋势（GB，近 ${hours} 小时）</span></div>
-      ${buildLineChartSvg([
+      <div class="chart-title"><span>累计流量趋势（GB，近 ${hours} 小时 · 鼠标悬停瞄准）</span></div>
+      ${renderInteractiveChart("chart-traffic", [
         { name: "上行", color: "#22c55e", points: upPts },
         { name: "下行", color: "#38bdf8", points: downPts },
-      ], "G")}
+      ], "G", 2)}
       <div class="legend"><span><i style="background:#22c55e"></i>累计上行</span><span><i style="background:#38bdf8"></i>累计下行</span></div>
     </div>
   `;
 }
 
-/* 手机左边缘向右滑动返回首页 */
 function bindSwipeBack() {
   const indicator = document.getElementById("swipe-indicator");
   let startX = 0, startY = 0, tracking = false;
-
   window.addEventListener("touchstart", (e) => {
     if (!state.detail.uuid || e.touches.length !== 1) return;
     const t = e.touches[0];
-    if (t.clientX <= 28) {
-      startX = t.clientX;
-      startY = t.clientY;
-      tracking = true;
-    }
+    if (t.clientX <= 28) { startX = t.clientX; startY = t.clientY; tracking = true; }
   }, { passive: true });
-
   window.addEventListener("touchmove", (e) => {
     if (!tracking) return;
     const t = e.touches[0];
     const dx = t.clientX - startX;
-    const dy = Math.abs(t.clientY - startY);
-    if (dy > 60) { tracking = false; indicator.style.transform = "translate(-100%, -50%)"; return; }
-    if (dx > 0) {
-      const clamped = Math.min(dx, 90);
-      indicator.style.transform = `translate(${clamped - 42}px, -50%)`;
-    }
+    if (Math.abs(t.clientY - startY) > 60) { tracking = false; indicator.style.transform = "translate(-100%, -50%)"; return; }
+    if (dx > 0) indicator.style.transform = `translate(${Math.min(dx, 90) - 42}px, -50%)`;
   }, { passive: true });
-
   window.addEventListener("touchend", (e) => {
     if (!tracking) return;
     tracking = false;
@@ -748,62 +828,39 @@ function bindSwipeBack() {
 
 function setStatusFilter(nextStatus) {
   state.status = nextStatus;
-  document.querySelectorAll("#status-filters .chip").forEach((c) => {
-    c.classList.toggle("active", c.dataset.status === nextStatus);
-  });
+  document.querySelectorAll("#status-filters .chip").forEach((c) => c.classList.toggle("active", c.dataset.status === nextStatus));
   renderSquad();
 }
 
 function bindEvents() {
-  document.getElementById("btn-theme").onclick = () => {
-    state.theme = state.theme === "dark" ? "light" : "dark";
-    applyTheme();
-  };
-
+  document.getElementById("btn-theme").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; applyTheme(); };
   document.getElementById("expiry-banner").onclick = () => {
-    state.region = "ALL";
-    state.sort = "due";
+    state.region = "ALL"; state.sort = "due";
     document.getElementById("sort-select").value = "due";
-    renderTabs();
-    setStatusFilter("expiring");
+    renderTabs(); setStatusFilter("expiring");
   };
-
   document.getElementById("region-tabs").onclick = (e) => {
     const btn = e.target.closest("[data-region]");
     if (!btn) return;
     state.region = btn.dataset.region;
-    renderTabs();
-    renderSquad();
+    renderTabs(); renderSquad();
   };
-
   document.getElementById("status-filters").onclick = (e) => {
     const btn = e.target.closest("[data-status]");
     if (btn) setStatusFilter(btn.dataset.status);
   };
-
-  document.getElementById("search-input").oninput = (e) => {
-    state.search = e.target.value;
-    renderSquad();
-  };
-
-  document.getElementById("sort-select").onchange = (e) => {
-    state.sort = e.target.value;
-    renderSquad();
-  };
-
+  document.getElementById("search-input").oninput = (e) => { state.search = e.target.value; renderSquad(); };
+  document.getElementById("sort-select").onchange = (e) => { state.sort = e.target.value; renderSquad(); };
   document.getElementById("squad-grid").onclick = (e) => {
     const card = e.target.closest("[data-uuid]");
     if (card) navigateToDetail(card.dataset.uuid, true);
   };
-
   document.getElementById("btn-back").onclick = () => navigateHome(true);
-
   window.addEventListener("popstate", () => {
     const m = location.hash.match(/^#\/node\/(.+)$/);
     if (m) navigateToDetail(decodeURIComponent(m[1]), false);
     else navigateHome(false);
   });
-
   document.getElementById("detail-tabs").onclick = (e) => {
     const btn = e.target.closest("[data-tab]");
     if (!btn) return;
@@ -811,7 +868,6 @@ function bindEvents() {
     document.querySelectorAll("#detail-tabs .d-tab").forEach((b) => b.classList.toggle("active", b === btn));
     renderDetailTab();
   };
-
   document.getElementById("detail-hours").onclick = async (e) => {
     const btn = e.target.closest("[data-hours]");
     if (!btn) return;
@@ -819,7 +875,6 @@ function bindEvents() {
     document.querySelectorAll("#detail-hours .h-btn").forEach((b) => b.classList.toggle("active", b === btn));
     await loadAndRenderDetail();
   };
-
   document.getElementById("btn-refresh").onclick = () => boot();
   bindSwipeBack();
 }
@@ -833,7 +888,6 @@ async function boot() {
     renderSquad();
     connectWs();
     refreshAllCardPings();
-
     const m = location.hash.match(/^#\/node\/(.+)$/);
     if (m) {
       const uuid = decodeURIComponent(m[1]);
