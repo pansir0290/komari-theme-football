@@ -84,10 +84,62 @@ function injectCompactStyles() {
       padding: 10px !important;
       gap: 7px !important;
       border-radius: 12px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
     }
-    .res-grid { gap: 5px !important; }
-    .res-item { padding: 5px 6px !important; }
-    .ping-row { font-size: 10.5px !important; gap: 5px !important; }
+    .res-grid {
+      gap: 5px !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .res-item {
+      padding: 5px 6px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .r-top {
+      font-size: 10px !important;
+      gap: 4px !important;
+      white-space: nowrap !important;
+    }
+    .ping-list {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 4px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .ping-row {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) auto auto 66px !important;
+      align-items: center !important;
+      gap: 4px !important;
+      font-size: 10px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .ping-name, .ping-ms, .ping-loss {
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    .ping-row .blocks {
+      display: grid !important;
+      grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+      gap: 1.5px !important;
+      width: 66px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .ping-row .blocks i {
+      display: block !important;
+      width: 100% !important;
+      height: 8px !important;
+      border-radius: 1.5px !important;
+      background: rgba(148, 163, 184, 0.25) !important;
+    }
+    .ping-row .blocks i.g { background: #22c55e !important; }
+    .ping-row .blocks i.y { background: #f59e0b !important; }
+    .ping-row .blocks i.r { background: #ef4444 !important; }
     @media (max-width: 768px) {
       #kpi-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -102,6 +154,11 @@ function injectCompactStyles() {
         gap: 8px !important;
       }
       .node-card { padding: 7px !important; gap: 5px !important; }
+      .ping-row {
+        grid-template-columns: minmax(0, 1fr) auto auto 54px !important;
+        font-size: 9px !important;
+      }
+      .ping-row .blocks { width: 54px !important; }
       .nc-foot { font-size: 9.5px !important; flex-wrap: wrap; gap: 2px; }
     }
     @media (max-width: 420px) {
