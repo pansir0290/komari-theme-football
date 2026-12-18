@@ -1724,16 +1724,44 @@ function buildLoadSeries(loadData, node) {
   const memTotal = Number(node.mem_total) || 0;
   const diskTotal = Number(node.disk_total) || 0;
 
+  const toPct = (usedRaw, totalRaw, fallbackTotal) => {
+    const used = Number(usedRaw);
+    if (!Number.isFinite(used) || used < 0) return null;
+    const total = Number(totalRaw) > 0 ? Number(totalRaw) : fallbackTotal;
+    if (total <= 0) return used <= 100 ? used : null;
+    const pct = (used / total) * 100;
+    if (!Number.isFinite(pct) || pct > 150) return null;
+    return Math.max(0, Math.min(100, pct));
+  };
+
   return {
     times,
-    cpu: records.map((r) => Number(r?.cpu ?? r?.cpu_usage ?? 0)),
-    ramPct: records.map((r) => (Number(r?.ram ?? r?.ram_used ?? 0) / (Number(r?.ram_total ?? memTotal) || 1)) * 100),
-    diskPct: records.map((r) => (Number(r?.disk ?? r?.disk_used ?? 0) / (Number(r?.disk_total ?? diskTotal) || 1)) * 100),
-    load1: records.map((r) => Number(r?.load ?? r?.load1 ?? 0)),
-    netUp: records.map((r) => Number(r?.net_out ?? r?.up ?? 0)),
-    netDown: records.map((r) => Number(r?.net_in ?? r?.down ?? 0)),
-    trafUp: records.map((r) => Number(r?.net_total_up ?? r?.totalUp ?? 0)),
-    trafDown: records.map((r) => Number(r?.net_total_down ?? r?.totalDown ?? 0)),
+    cpu: records.map((r) => {
+      const v = Number(r?.cpu ?? r?.cpu_usage);
+      return Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
+    }),
+    ramPct: records.map((r) => toPct(r?.ram ?? r?.ram_used, r?.ram_total, memTotal)),
+    diskPct: records.map((r) => toPct(r?.disk ?? r?.disk_used, r?.disk_total, diskTotal)),
+    load1: records.map((r) => {
+      const v = Number(r?.load ?? r?.load1);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }),
+    netUp: records.map((r) => {
+      const v = Number(r?.net_out ?? r?.up);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }),
+    netDown: records.map((r) => {
+      const v = Number(r?.net_in ?? r?.down);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }),
+    trafUp: records.map((r) => {
+      const v = Number(r?.net_total_up ?? r?.totalUp);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }),
+    trafDown: records.map((r) => {
+      const v = Number(r?.net_total_down ?? r?.totalDown);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }),
   };
 }
 
@@ -1953,11 +1981,17 @@ function renderDetailPage() {
     const ld = buildLoadSeries(state.detail.loadData, node);
     const wrap = document.getElementById("dp-chart-load-main");
     const legend = document.getElementById("dp-legend-load-main");
-    let series = [], unit = "%", formatVal = null;
-    if (state.detail.loadMetric === "cpu") series = [{ name: "CPU 使用率", color: "#eab308", values: ld.cpu }];
-    else if (state.detail.loadMetric === "ram") series = [{ name: "内存使用率", color: "#a855f7", values: ld.ramPct }];
-    else if (state.detail.loadMetric === "disk") series = [{ name: "磁盘使用率", color: "#22c55e", values: ld.diskPct }];
-    else if (state.detail.loadMetric === "load") {
+    let series = [], unit = "%", yMax = null, formatVal = null;
+    if (state.detail.loadMetric === "cpu") {
+      series = [{ name: "CPU 使用率", color: "#eab308", values: ld.cpu }];
+      yMax = 100;
+    } else if (state.detail.loadMetric === "ram") {
+      series = [{ name: "内存使用率", color: "#a855f7", values: ld.ramPct }];
+      yMax = 100;
+    } else if (state.detail.loadMetric === "disk") {
+      series = [{ name: "磁盘使用率", color: "#22c55e", values: ld.diskPct }];
+      yMax = 100;
+    } else if (state.detail.loadMetric === "load") {
       series = [{ name: "系统负载 (1m)", color: "#38bdf8", values: ld.load1 }];
       unit = ""; formatVal = (v) => Number(v).toFixed(2);
     } else {
@@ -1967,7 +2001,7 @@ function renderDetailPage() {
       ];
       unit = ""; formatVal = (v) => fmtSpeed(v);
     }
-    drawInteractiveLineChart(wrap, { times: ld.times, series, unit, yMin: 0, formatVal });
+    drawInteractiveLineChart(wrap, { times: ld.times, series, unit, yMin: 0, yMax, formatVal });
     if (legend) {
       legend.innerHTML = series.map((s) => `<span class="dp-legend-item"><i class="dp-tooltip-dot" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
     }
@@ -2107,25 +2141,4 @@ async function boot() {
   try {
     state.nodes = await fetchNodes();
   } catch (e) {
-    setWsStatus("off", `加载节点失败: ${e.message}`);
-  }
-
-  await syncRemoteAvatars();
-  renderTabs();
-  renderExpiryBanner();
-  renderSquad();
-  syncRouteFromHash();
-  connectWs();
-  refreshAllCardPings();
-
-  clearInterval(state.syncTimer);
-  state.syncTimer = setInterval(() => {
-    if (!document.hidden) syncRemoteAvatars({ rerender: true });
-  }, THEME_SYNC_INTERVAL_MS);
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", boot);
-} else {
-  boot();
-}
+    setWsStatus("off", 
