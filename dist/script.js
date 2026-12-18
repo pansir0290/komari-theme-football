@@ -122,9 +122,7 @@ function injectStyles() {
   const style = document.createElement("style");
   style.id = "nba-compact-style";
   style.textContent = `
-    html, body {
-      min-height: 100%;
-    }
+    html, body { min-height: 100%; }
     body {
       --nba-bg: #0b101b;
       --nba-surface: #111827;
@@ -239,7 +237,7 @@ function injectStyles() {
       border: 1px solid var(--nba-border) !important;
       color: var(--nba-text) !important;
       padding: 8px !important;
-      gap: 5px !important;
+      gap: 6px !important;
       border-radius: 12px !important;
       min-width: 0 !important;
       overflow: hidden !important;
@@ -257,10 +255,8 @@ function injectStyles() {
       border-color: var(--nba-accent) !important;
       transform: translateY(-1px);
     }
-    .due-tag.urgent {
-      background: #dc2626 !important;
-      color: #ffffff !important;
-    }
+    .due-tag.urgent { background: #dc2626 !important; color: #ffffff !important; }
+
     .nba-node-title {
       display: flex;
       align-items: center;
@@ -292,28 +288,85 @@ function injectStyles() {
     }
     body:not(.light) .nba-node-reg { color: #fbbf24; }
 
-    .res-grid {
-      display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      gap: 4px !important;
+    /* 盾牌居左放大 + 右侧竖放 CPU/内存/存储/负载 */
+    .nba-hero-row {
+      display: grid;
+      grid-template-columns: 146px minmax(0, 1fr);
+      gap: 8px;
+      align-items: stretch;
+      min-width: 0;
     }
-    .res-item {
-      background: var(--nba-subbox) !important;
-      border: 1px solid var(--nba-border) !important;
-      padding: 4px 5px !important;
-      border-radius: 7px !important;
-      min-width: 0 !important;
-      overflow: hidden !important;
+    .nba-shield-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
     }
-    .r-top {
-      font-size: 9.5px !important;
-      gap: 2px !important;
-      white-space: nowrap !important;
-      color: var(--nba-text) !important;
-      display: flex !important;
-      justify-content: space-between !important;
+    .nba-spec-stack {
+      position: absolute;
+      left: 0;
+      top: 10px;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      color: #f8fafc;
     }
-    .r-bar { height: 3px !important; margin-top: 3px !important; }
+    .nba-spec-stack span {
+      background: rgba(9, 13, 22, 0.88);
+      border: 1px solid var(--nba-accent);
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.25;
+    }
+    .nba-side-metrics {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+    .nba-metric-tile {
+      flex: 1 1 0;
+      background: var(--nba-subbox);
+      border: 1px solid var(--nba-border);
+      border-radius: 8px;
+      padding: 4px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 0;
+    }
+    .nba-metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--nba-text);
+    }
+    .nba-metric-head span { color: var(--nba-muted); font-weight: 700; }
+    .nba-metric-head b { font-size: 11px; font-weight: 900; }
+    .nba-mini-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      font-size: 8.5px;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .nba-mini-tags span {
+      background: var(--nba-surface-2);
+      border: 1px solid var(--nba-border);
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
 
     .net-row {
       display: flex !important;
@@ -533,7 +586,7 @@ function injectStyles() {
     @media (max-width: 768px) {
       #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
-      .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .nba-hero-row { grid-template-columns: 128px minmax(0, 1fr); }
       #nba-detail-page { padding: 10px 10px 16px; min-height: calc(100dvh - 52px); }
     }
   `;
@@ -987,12 +1040,6 @@ function filteredNodes() {
   return list;
 }
 
-function barColorHex(pct) {
-  if (pct >= 85) return "#ef4444";
-  if (pct >= 65) return "#f59e0b";
-  return "#22c55e";
-}
-
 function barColor(pct) {
   if (pct >= 85) return "var(--bad, #ef4444)";
   if (pct >= 65) return "var(--warn, #f59e0b)";
@@ -1039,12 +1086,6 @@ function renderSquad() {
 
     const priceText = n.price ? `${esc(n.currency || "¥")}${n.price}/${fmtCycle(n.billing_cycle)}` : "未设价格";
     const pings = state.pingPreview[n.uuid] || [];
-    const avgPing = pings.length
-      ? (() => {
-          const valid = pings.map((p) => p.latest).filter((v) => v !== null && !Number.isNaN(v));
-          return valid.length ? `${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)}ms` : "--";
-        })()
-      : "--";
 
     const pingHtml = pings.length
       ? pings.map((p) => {
@@ -1075,8 +1116,6 @@ function renderSquad() {
     const diskGb = Math.max(1, Math.round((Number(n.disk_total) || 0) / 1e9));
     const archShort = esc((n.arch || "x64").slice(0, 6));
     const osShort = esc((n.os || "Linux").split(" ")[0].slice(0, 8));
-    const uptimeLabel = online ? fmtUptime(live.uptime) : "离线";
-    const trafLabel = traf.limit > 0 ? `${traf.pct.toFixed(0)}%` : "∞";
 
     const avatarLayer = avatarUrl
       ? `<image href="${esc(avatarUrl)}" x="14" y="14" width="252" height="332" preserveAspectRatio="xMidYMin slice" clip-path="url(#${uid}-clip)" />`
@@ -1106,85 +1145,58 @@ function renderSquad() {
           <span class="nba-node-reg">${esc(regionCode)} · ${pos}</span>
         </div>
 
-        <div style="position:relative;padding:0 2px;">
-          <svg viewBox="0 0 280 360" style="width:100%;max-height:186px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 5px 10px ${skin.glow});">
-            <defs>
-              <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
-              <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="${skin.c1}" />
-                <stop offset="35%" stop-color="${skin.c2}" />
-                <stop offset="72%" stop-color="${skin.c3}" />
-                <stop offset="100%" stop-color="${skin.c4}" />
-              </linearGradient>
-              <linearGradient id="${uid}-mask" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#020617" stop-opacity="0.52" />
-                <stop offset="42%" stop-color="#020617" stop-opacity="0.04" />
-                <stop offset="72%" stop-color="#020617" stop-opacity="0.45" />
-                <stop offset="100%" stop-color="#020617" stop-opacity="0.96" />
-              </linearGradient>
-            </defs>
-
-            <path d="${SHIELD_D}" fill="url(#${uid}-bg)" />
-            ${avatarLayer}
-            <path d="${SHIELD_D}" fill="url(#${uid}-mask)" />
-            <path d="${SHIELD_D}" fill="none" stroke="${skin.stroke}" stroke-width="5" />
-            <path d="${SHIELD_INNER_D}" fill="none" stroke="${skin.accent}" stroke-width="1.6" opacity="0.75" />
-
-            <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${rating}</text>
-            <text x="48" y="106" fill="#f8fafc" font-size="13" font-weight="800" opacity="0.95">${esc(regionCode)} · ${pos}</text>
-
-            <g transform="translate(36, 276)">
-              <rect x="0" y="0" width="208" height="40" rx="8" fill="rgba(2,6,23,0.86)" stroke="rgba(255,255,255,0.2)" />
-              <text x="17" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">CPU</text>
-              <text x="17" y="30" text-anchor="middle" fill="${barColorHex(cpu)}" font-size="10.5" font-weight="900">${cpu.toFixed(0)}%</text>
-              <text x="52" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">内存</text>
-              <text x="52" y="30" text-anchor="middle" fill="${barColorHex(mem.pct)}" font-size="10.5" font-weight="900">${mem.pct.toFixed(0)}%</text>
-              <text x="87" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">硬盘</text>
-              <text x="87" y="30" text-anchor="middle" fill="${barColorHex(disk.pct)}" font-size="10.5" font-weight="900">${disk.pct.toFixed(0)}%</text>
-              <text x="122" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">流量</text>
-              <text x="122" y="30" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="900">${esc(trafLabel)}</text>
-              <text x="157" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">在线</text>
-              <text x="157" y="30" text-anchor="middle" fill="${online ? "#4ade80" : "#94a3b8"}" font-size="10" font-weight="900">${esc(uptimeLabel)}</text>
-              <text x="191" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">延迟</text>
-              <text x="191" y="30" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="900">${esc(avgPing)}</text>
-            </g>
-          </svg>
-
-          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:2px;font-size:8px;font-weight:800;color:#f8fafc;">
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${n.cpu_cores || 0}C</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${memGb}G</span>
-            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:1px 4px;border-radius:4px;">${diskGb}G</span>
+        <div class="nba-hero-row">
+          <div class="nba-shield-box">
+            <div class="nba-spec-stack" style="--nba-accent:${skin.accent};">
+              <span>${n.cpu_cores || 0}C</span>
+              <span>${memGb}G</span>
+              <span>${diskGb}G</span>
+            </div>
+            <svg viewBox="0 0 280 360" style="width:100%;height:186px;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 5px 10px ${skin.glow});">
+              <defs>
+                <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
+                <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="${skin.c1}" />
+                  <stop offset="35%" stop-color="${skin.c2}" />
+                  <stop offset="72%" stop-color="${skin.c3}" />
+                  <stop offset="100%" stop-color="${skin.c4}" />
+                </linearGradient>
+              </defs>
+              <path d="${SHIELD_D}" fill="url(#${uid}-bg)" />
+              ${avatarLayer}
+              <path d="${SHIELD_D}" fill="none" stroke="${skin.stroke}" stroke-width="5" />
+              <path d="${SHIELD_INNER_D}" fill="none" stroke="${skin.accent}" stroke-width="1.6" opacity="0.72" />
+            </svg>
           </div>
 
-          <div style="display:flex;justify-content:center;gap:4px;margin-top:2px;font-size:8.5px;font-weight:700;">
-            <span style="background:var(--nba-surface-2);color:var(--nba-text);border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${esc(regionCode)}</span>
-            <span style="background:var(--nba-surface-2);color:#0284c7;border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${archShort}</span>
-            <span style="background:var(--nba-surface-2);color:#d97706;border:1px solid var(--nba-border);padding:1px 5px;border-radius:4px;">${osShort}</span>
+          <div class="nba-side-metrics">
+            <div class="nba-metric-tile">
+              <div class="nba-metric-head"><span>CPU</span><b>${cpu.toFixed(0)}%</b></div>
+              <div class="r-bar"><i style="width:${Math.min(100, cpu)}%;background:${barColor(cpu)}"></i></div>
+            </div>
+            <div class="nba-metric-tile">
+              <div class="nba-metric-head"><span>内存</span><b>${mem.pct.toFixed(0)}%</b></div>
+              <div class="r-bar"><i style="width:${Math.min(100, mem.pct)}%;background:${barColor(mem.pct)}"></i></div>
+            </div>
+            <div class="nba-metric-tile">
+              <div class="nba-metric-head"><span>存储</span><b>${disk.pct.toFixed(0)}%</b></div>
+              <div class="r-bar"><i style="width:${Math.min(100, disk.pct)}%;background:${barColor(disk.pct)}"></i></div>
+            </div>
+            <div class="nba-metric-tile">
+              <div class="nba-metric-head"><span>负载</span><b>${load1.toFixed(2)}</b></div>
+              <div class="r-bar"><i style="width:${Math.min(100, load1 * 25)}%;background:#0ea5e9"></i></div>
+            </div>
+            <div class="nba-mini-tags">
+              <span>${esc(regionCode)}</span>
+              <span style="color:#0284c7;">${archShort}</span>
+              <span style="color:#d97706;">${osShort}</span>
+            </div>
           </div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;color:var(--nba-muted);">
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(skin.label)} · ${esc(n.cpu_name || "未知")}</span>
           <span style="flex-shrink:0;">${priceText}</span>
-        </div>
-
-        <div class="res-grid">
-          <div class="res-item">
-            <div class="r-top"><span>CPU</span><b>${cpu.toFixed(0)}%</b></div>
-            <div class="r-bar"><i style="width:${Math.min(100, cpu)}%;background:${barColor(cpu)}"></i></div>
-          </div>
-          <div class="res-item">
-            <div class="r-top"><span>内存</span><b>${mem.pct.toFixed(0)}%</b></div>
-            <div class="r-bar"><i style="width:${Math.min(100, mem.pct)}%;background:${barColor(mem.pct)}"></i></div>
-          </div>
-          <div class="res-item">
-            <div class="r-top"><span>存储</span><b>${disk.pct.toFixed(0)}%</b></div>
-            <div class="r-bar"><i style="width:${Math.min(100, disk.pct)}%;background:${barColor(disk.pct)}"></i></div>
-          </div>
-          <div class="res-item">
-            <div class="r-top"><span>负载</span><b>${load1.toFixed(2)}</b></div>
-            <div class="r-bar"><i style="width:${Math.min(100, load1 * 25)}%;background:#0ea5e9"></i></div>
-          </div>
         </div>
 
         <div class="net-row">
