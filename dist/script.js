@@ -13,32 +13,40 @@ const REGION_NAMES = {
 
 const CARD_THEMES = [
   {
+    name: "cosmic",
+    grad: "linear-gradient(165deg,#3b0764 0%,#7e22ce 38%,#0f172a 78%,#1e1b4b 100%)",
+    outerStroke: "#facc15",
+    innerStroke: "#38bdf8",
+    glow: "rgba(168,85,247,0.38)",
+    pillBg: "rgba(9,13,22,0.88)",
+    pillBorder: "#f59e0b",
+  },
+  {
     name: "toty",
-    grad: "linear-gradient(160deg,#3b82f6 0%,#1d4ed8 48%,#0f172a 100%)",
-    border: "#fbbf24",
-    glow: "rgba(59,130,246,0.42)",
-    badgeBg: "rgba(15,23,42,0.78)",
-  },
-  {
-    name: "neon",
-    grad: "linear-gradient(160deg,#a855f7 0%,#4f46e5 52%,#090d16 100%)",
-    border: "#38bdf8",
-    glow: "rgba(168,85,247,0.42)",
-    badgeBg: "rgba(15,23,42,0.78)",
-  },
-  {
-    name: "crimson",
-    grad: "linear-gradient(160deg,#ef4444 0%,#10b981 58%,#052e16 100%)",
-    border: "#f59e0b",
-    glow: "rgba(239,68,68,0.36)",
-    badgeBg: "rgba(15,23,42,0.78)",
+    grad: "linear-gradient(165deg,#1d4ed8 0%,#0f172a 58%,#1e3a8a 100%)",
+    outerStroke: "#fde047",
+    innerStroke: "#60a5fa",
+    glow: "rgba(37,99,235,0.36)",
+    pillBg: "rgba(9,13,22,0.88)",
+    pillBorder: "#fbbf24",
   },
   {
     name: "gold",
-    grad: "linear-gradient(160deg,#fde68a 0%,#d97706 48%,#451a03 100%)",
-    border: "#fef08a",
-    glow: "rgba(245,158,11,0.42)",
-    badgeBg: "rgba(28,25,23,0.82)",
+    grad: "linear-gradient(165deg,#92400e 0%,#451a03 58%,#78350f 100%)",
+    outerStroke: "#fef08a",
+    innerStroke: "#f59e0b",
+    glow: "rgba(217,119,6,0.35)",
+    pillBg: "rgba(24,18,10,0.9)",
+    pillBorder: "#fde68a",
+  },
+  {
+    name: "emerald",
+    grad: "linear-gradient(165deg,#065f46 0%,#0f172a 62%,#064e3b 100%)",
+    outerStroke: "#6ee7b7",
+    innerStroke: "#34d399",
+    glow: "rgba(16,185,129,0.34)",
+    pillBg: "rgba(6,24,20,0.9)",
+    pillBorder: "#6ee7b7",
   },
 ];
 
@@ -176,14 +184,16 @@ function pickCardTheme(node, online, ovr) {
   if (!online) {
     return {
       name: "offline",
-      grad: "linear-gradient(160deg,#334155 0%,#0f172a 100%)",
-      border: "#64748b",
+      grad: "linear-gradient(165deg,#334155 0%,#0f172a 100%)",
+      outerStroke: "#64748b",
+      innerStroke: "#475569",
       glow: "rgba(15,23,42,0.45)",
-      badgeBg: "rgba(15,23,42,0.82)",
+      pillBg: "rgba(15,23,42,0.9)",
+      pillBorder: "#94a3b8",
     };
   }
   const seed = String(node.uuid || node.name || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  if (ovr >= 88) return CARD_THEMES[0];
+  if (ovr >= 90) return CARD_THEMES[0];
   return CARD_THEMES[seed % CARD_THEMES.length];
 }
 
@@ -195,20 +205,10 @@ function getAvatarUrl(node) {
 
 function shieldSilhouetteSvg() {
   return `
-    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.95;pointer-events:none;">
-      <circle cx="60" cy="42" r="18" fill="rgba(255,255,255,0.22)"/>
-      <path d="M24 118 C26 82, 40 65, 60 65 C80 65, 94 82, 96 118 Z" fill="rgba(255,255,255,0.18)"/>
-      <path d="M43 70 L60 88 L77 70 L84 118 L36 118 Z" fill="rgba(15,23,42,0.38)"/>
-    </svg>
-  `;
-}
-
-function shieldFrameSvg(borderColor) {
-  const path = "M50% 1.5%,96.5% 13.5%,92.5% 69%,50% 98.8%,7.5% 69%,3.5% 13.5%";
-  return `
-    <svg viewBox="0 0 260 320" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;">
-      <polygon points="130,4 251,42 241,221 130,316 19,221 9,42" fill="none" stroke="${esc(borderColor)}" stroke-width="5" opacity="0.92"/>
-      <polygon points="130,11 244,47 235,216 130,306 25,216 16,47" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>
+    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.92;pointer-events:none;">
+      <circle cx="60" cy="44" r="18" fill="rgba(255,255,255,0.2)"/>
+      <path d="M24 120 C26 84, 40 67, 60 67 C80 67, 94 84, 96 120 Z" fill="rgba(255,255,255,0.16)"/>
+      <path d="M43 72 L60 90 L77 72 L84 120 L36 120 Z" fill="rgba(15,23,42,0.36)"/>
     </svg>
   `;
 }
@@ -421,7 +421,7 @@ function renderSquad() {
   const grid = document.getElementById("squad-grid");
   if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的节点</div>`; return; }
 
-  grid.innerHTML = list.map((n) => {
+  grid.innerHTML = list.map((n, idx) => {
     const live = state.liveMap[n.uuid];
     const online = Boolean(live);
     const ovr = calcOvr(n, live);
@@ -437,6 +437,7 @@ function renderSquad() {
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
     const days = getRemainDays(n.expired_at);
+    const clipId = `fut-clip-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
     let dueClass = "";
     let dueText = "长期";
@@ -460,8 +461,8 @@ function renderSquad() {
       ? pings.map((p) => {
           const ms = p.latest !== null ? `${p.latest.toFixed(0)} ms` : "--";
           const lossColor = p.loss >= 5 ? "var(--bad)" : p.loss > 0 ? "var(--warn)" : "var(--ok)";
-          const blocks = Array.from({ length: 10 }, (_, idx) => {
-            const v = p.tail[idx];
+          const blocks = Array.from({ length: 10 }, (_, i) => {
+            const v = p.tail[i];
             if (v === undefined) return `<i></i>`;
             if (v < 0) return `<i class="r"></i>`;
             if (v >= 200) return `<i class="y"></i>`;
@@ -482,50 +483,73 @@ function renderSquad() {
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
 
     const shieldMedia = avatarUrl
-      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;z-index:1;" onerror="this.remove()" />`
+      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 12%;z-index:1;" onerror="this.remove()" />`
       : shieldSilhouetteSvg();
 
     const memGb = Math.max(1, Math.round((Number(n.mem_total) || 0) / 1e9));
     const diskGb = Math.max(1, Math.round((Number(n.disk_total) || 0) / 1e9));
+    const archShort = esc((n.arch || "x64").slice(0, 6));
+    const osShort = esc((n.os || "Linux").split(" ")[0].slice(0, 8));
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div style="position:relative;border-radius:16px;overflow:hidden;background:${theme.grad};box-shadow:0 14px 28px ${theme.glow};border:1px solid rgba(255,255,255,0.14);">
-          <div style="position:relative;height:268px;clip-path:polygon(50% 0%,97% 12%,93% 71%,50% 100%,7% 71%,3% 12%);overflow:hidden;background:rgba(2,6,23,0.35);">
-            ${shieldMedia}
-            ${shieldFrameSvg(theme.border)}
-            <div style="position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(2,6,23,0.55) 0%,rgba(2,6,23,0.06) 36%,rgba(2,6,23,0.22) 62%,rgba(2,6,23,0.94) 100%);pointer-events:none;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <span class="due-tag ${dueClass}" style="font-size:11px;font-weight:800;padding:2px 8px;">${esc(dueText)}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="nc-status ${online ? "" : "off"}" style="font-size:10px;">${online ? "在线" : "离线"}</span>
+            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:2px 8px;font-size:10px;" title="填入外部图床直链或本地路径">卡面</button>
+          </div>
+        </div>
 
-            <div style="position:relative;z-index:4;padding:13px 16px 0;display:flex;justify-content:space-between;align-items:flex-start;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.85);">
-              <div style="line-height:1.02;">
-                <div style="font-size:28px;font-weight:900;letter-spacing:-0.6px;">${ovr}</div>
-                <div style="font-size:11px;font-weight:800;opacity:0.95;">${esc(regionCode)} · ${pos}</div>
+        <div style="position:relative;padding:0 12px 4px;">
+          <div style="position:relative;height:316px;filter:drop-shadow(0 12px 22px ${theme.glow});">
+            <svg viewBox="0 0 280 360" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;">
+              <defs>
+                <clipPath id="${esc(clipId)}" clipPathUnits="objectBoundingBox">
+                  <path d="M0.50,0.015 C0.42,0.06,0.34,0.065,0.25,0.045 L0.05,0.125 L0.085,0.72 C0.18,0.88,0.33,0.955,0.50,0.992 C0.67,0.955,0.82,0.88,0.915,0.72 L0.95,0.125 L0.75,0.045 C0.66,0.065,0.58,0.06,0.50,0.015 Z"/>
+                </clipPath>
+              </defs>
+              <path d="M140,5 C118,22,95,23,70,16 L14,45 L24,259 C50,317,93,344,140,357 C187,344,230,317,256,259 L266,45 L210,16 C185,23,162,22,140,5 Z"
+                    fill="none" stroke="${esc(theme.outerStroke)}" stroke-width="5.5"/>
+              <path d="M140,14 C121,29,99,30,76,24 L23,51 L32,254 C56,307,96,333,140,346 C184,333,224,307,248,254 L257,51 L204,24 C181,30,159,29,140,14 Z"
+                    fill="none" stroke="${esc(theme.innerStroke)}" stroke-width="2" opacity="0.88"/>
+            </svg>
+
+            <div style="position:absolute;inset:0;clip-path:url(#${esc(clipId)});background:${theme.grad};overflow:hidden;">
+              ${shieldMedia}
+              <div style="position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(2,6,23,0.62) 0%,rgba(2,6,23,0.04) 38%,rgba(2,6,23,0.28) 60%,rgba(2,6,23,0.96) 100%);pointer-events:none;"></div>
+
+              <div style="position:relative;z-index:3;padding:24px 30px 0;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.9);">
+                <div style="font-size:28px;font-weight:900;line-height:0.95;letter-spacing:-0.8px;">${ovr}</div>
+                <div style="font-size:12px;font-weight:800;margin-top:3px;opacity:0.96;">${esc(regionCode)} · ${pos}</div>
               </div>
-              <div style="display:flex;gap:5px;align-items:center;">
-                <span class="due-tag ${dueClass}" style="font-size:10px;padding:2px 6px;">${esc(dueText)}</span>
-                <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 8px;font-size:10px;background:rgba(15,23,42,0.72);color:#fff;border-color:rgba(255,255,255,0.28);" title="填入外部图床直链或本地路径">卡面</button>
+
+              <div style="position:absolute;left:24px;right:24px;bottom:20px;z-index:3;color:#fff;">
+                <div style="text-align:center;font-size:14px;font-weight:900;letter-spacing:0.4px;text-shadow:0 2px 8px rgba(0,0,0,0.96);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:7px;">
+                  ${esc(regionCode)} · ${esc(n.name || "未命名")}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center;background:rgba(2,6,23,0.82);border:1px solid rgba(255,255,255,0.16);border-radius:8px;padding:5px 4px;font-size:9px;line-height:1.15;">
+                  <div><div style="opacity:0.72">CPU</div><b style="color:${barColor(cpu)}">${cpu.toFixed(0)}%</b></div>
+                  <div><div style="opacity:0.72">内存</div><b style="color:${barColor(mem.pct)}">${mem.pct.toFixed(0)}%</b></div>
+                  <div><div style="opacity:0.72">硬盘</div><b style="color:${barColor(disk.pct)}">${disk.pct.toFixed(0)}%</b></div>
+                  <div><div style="opacity:0.72">流量</div><b>${traf.limit > 0 ? traf.pct.toFixed(0) + "%" : "∞"}</b></div>
+                  <div><div style="opacity:0.72">在线</div><b style="color:${online ? "var(--ok)" : "var(--muted)"}">${online ? fmtUptime(live.uptime) : "离线"}</b></div>
+                  <div><div style="opacity:0.72">延迟</div><b>${esc(avgPing)}</b></div>
+                </div>
               </div>
             </div>
 
-            <div style="position:absolute;left:10px;top:76px;z-index:4;display:flex;flex-direction:column;gap:4px;font-size:9px;font-weight:800;color:#f8fafc;">
-              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${n.cpu_cores || 0}C</span>
-              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${memGb}G</span>
-              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${diskGb}G</span>
+            <div style="position:absolute;left:-6px;top:98px;z-index:5;display:flex;flex-direction:column;gap:5px;font-size:9.5px;font-weight:800;color:#f8fafc;">
+              <span style="background:${theme.pillBg};border:1px solid ${theme.pillBorder};padding:2px 7px;border-radius:6px;box-shadow:0 3px 8px rgba(0,0,0,0.45);">${n.cpu_cores || 0}C</span>
+              <span style="background:${theme.pillBg};border:1px solid ${theme.pillBorder};padding:2px 7px;border-radius:6px;box-shadow:0 3px 8px rgba(0,0,0,0.45);">${memGb}G</span>
+              <span style="background:${theme.pillBg};border:1px solid ${theme.pillBorder};padding:2px 7px;border-radius:6px;box-shadow:0 3px 8px rgba(0,0,0,0.45);">${diskGb}G</span>
             </div>
+          </div>
 
-            <div style="position:absolute;left:14px;right:14px;bottom:14px;z-index:4;color:#fff;">
-              <div style="text-align:center;font-size:13px;font-weight:900;letter-spacing:0.3px;text-shadow:0 2px 8px rgba(0,0,0,0.95);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px;">
-                ${esc(regionCode)} · ${esc(n.name || "未命名")}
-              </div>
-              <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center;background:rgba(2,6,23,0.76);border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:5px 4px;font-size:9px;line-height:1.15;">
-                <div><div style="opacity:0.7">CPU</div><b style="color:${barColor(cpu)}">${cpu.toFixed(0)}%</b></div>
-                <div><div style="opacity:0.7">内存</div><b style="color:${barColor(mem.pct)}">${mem.pct.toFixed(0)}%</b></div>
-                <div><div style="opacity:0.7">硬盘</div><b style="color:${barColor(disk.pct)}">${disk.pct.toFixed(0)}%</b></div>
-                <div><div style="opacity:0.7">流量</div><b>${traf.limit > 0 ? traf.pct.toFixed(0) + "%" : "∞"}</b></div>
-                <div><div style="opacity:0.7">在线</div><b style="color:${online ? "var(--ok)" : "var(--muted)"}">${online ? fmtUptime(live.uptime) : "离线"}</b></div>
-                <div><div style="opacity:0.7">延迟</div><b>${esc(avgPing)}</b></div>
-              </div>
-            </div>
+          <div style="display:flex;justify-content:center;gap:6px;margin-top:4px;font-size:10px;font-weight:700;">
+            <span style="background:rgba(15,23,42,0.85);color:#f8fafc;border:1px solid rgba(148,163,184,0.3);padding:2px 7px;border-radius:5px;">${esc(regionCode)}</span>
+            <span style="background:rgba(15,23,42,0.85);color:#93c5fd;border:1px solid rgba(148,163,184,0.3);padding:2px 7px;border-radius:5px;">${archShort}</span>
+            <span style="background:rgba(15,23,42,0.85);color:#fde68a;border:1px solid rgba(148,163,184,0.3);padding:2px 7px;border-radius:5px;">${osShort}</span>
           </div>
         </div>
 
@@ -876,7 +900,7 @@ function renderDetailTab() {
     const tasks = pingData?.tasks || [];
     const records = pingData?.records || [];
 
-    const stats = tasks.map((t, idx) => {
+    const stats = tasks.map((t, i) => {
       const list = records.filter((r) => r.task_id === t.id).sort((a, b) => toEpoch(a.time) - toEpoch(b.time));
       const valid = list.filter((r) => Number(r.value) >= 0);
       const avg = valid.length ? valid.reduce((s, r) => s + Number(r.value), 0) / valid.length : 0;
@@ -896,7 +920,7 @@ function renderDetailTab() {
       const lossPts = Array.from(buckets.entries()).map(([k, b]) => ({ t: k, y: (b.fail / b.total) * 100 }));
 
       return {
-        name: t.name, color: COLORS[idx % COLORS.length], avg, loss,
+        name: t.name, color: COLORS[i % COLORS.length], avg, loss,
         rttPts: list.map((r) => ({ t: toEpoch(r.time), y: Number(r.value) >= 0 ? Number(r.value) : null })),
         lossPts,
       };
