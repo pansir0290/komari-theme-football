@@ -110,21 +110,51 @@
     .kpi .val { font-size: 17px; font-weight: 800; white-space: nowrap; }
     .kpi .sub { display: none; }
 
-    /* 单行整合筛选条（状态 + 地区下拉 + 搜索 + 刷新 + 排序） */
-    .toolbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 8px; margin-bottom: 12px; padding: 7px 10px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    /* 桌面端：严格单行 */
+    .toolbar,
+    #status-filters {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 7px 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       box-shadow: var(--shadow);
     }
-    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .chip {
-      background: var(--panel-2) !important; border: 1px solid var(--border);
-      color: var(--muted) !important; padding: 5px 11px; border-radius: 7px;
-      font-size: 12px; cursor: pointer;
+    .filters {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
-    .chip.active { color: #111 !important; background: var(--accent) !important; border-color: transparent; font-weight: 700; }
+    .toolbar-right {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .chip {
+      background: var(--panel-2) !important;
+      border: 1px solid var(--border);
+      color: var(--muted) !important;
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      color: #111 !important;
+      background: var(--accent) !important;
+      border-color: transparent;
+      font-weight: 700;
+    }
 
     .squad-grid {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
@@ -250,13 +280,63 @@
     @media (max-width: 1279px) and (min-width: 769px) {
       .squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .toolbar, #status-filters { flex-wrap: wrap; }
+      .search { width: 150px; }
     }
     @media (max-width: 820px) { .d-grid-2 { grid-template-columns: 1fr; } }
     @media (max-width: 768px) {
       .squad-grid { grid-template-columns: 1fr; }
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .search { width: 100%; }
-      .toolbar-right { width: 100%; }
+
+      /* 移动端 KPI 两行：第1行 首发阵容+累计流量，第2行 实时上行+实时下行 */
+      .kpi-grid,
+      #kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      #kpi-grid .kpi:nth-child(1) { order: 1; }
+      #kpi-grid .kpi:nth-child(4) { order: 2; }
+      #kpi-grid .kpi:nth-child(2) { order: 3; }
+      #kpi-grid .kpi:nth-child(3) { order: 4; }
+
+      /* 移动端去掉搜索框与立即刷新 */
+      #search-input,
+      #nba-search-input,
+      #btn-refresh { display: none !important; }
+
+      /* 移动端工具栏两行均衡：上行状态 4 块，下行两下拉两端对齐 */
+      .toolbar,
+      #status-filters {
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 10px !important;
+      }
+      .filters {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .filters .chip {
+        padding: 7px 4px !important;
+        text-align: center;
+      }
+      .toolbar-right {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 10px !important;
+        width: 100% !important;
+      }
+      #nba-region-select,
+      #sort-select {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        height: 36px;
+        padding: 0 10px !important;
+        border-radius: 10px !important;
+      }
     }
     .info-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .info-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); }
