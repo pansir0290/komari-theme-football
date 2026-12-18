@@ -66,9 +66,9 @@ const state = {
   syncTimer: null,
   detail: {
     uuid: null,
-    tab: "load",     // load | ping | traffic
-    loadMetric: "cpu", // cpu | ram | disk | load | net
-    hours: 4,        // 1 | 4 | 12 | 24
+    tab: "load",
+    loadMetric: "cpu",
+    hours: 4,
     loadData: null,
     pingData: null,
     loading: false,
@@ -80,24 +80,93 @@ function injectStyles() {
   const style = document.createElement("style");
   style.id = "nba-compact-style";
   style.textContent = `
+    body {
+      --nba-bg: #0b101b;
+      --nba-surface: #111827;
+      --nba-surface-2: #172033;
+      --nba-border: rgba(148, 163, 184, 0.2);
+      --nba-text: #f1f5f9;
+      --nba-muted: #94a3b8;
+      --nba-chip-bg: #172033;
+      --nba-chip-hover: #f59e0b;
+      --nba-accent: #f59e0b;
+      --nba-accent-ink: #0f172a;
+      --nba-ring-hole: #111827;
+      --nba-subbox: rgba(148, 163, 184, 0.09);
+      --nba-grid: rgba(148, 163, 184, 0.14);
+      --nba-crosshair: rgba(253, 224, 71, 0.78);
+      --nba-tip-bg: rgba(2, 6, 23, 0.95);
+      --nba-tip-text: #f8fafc;
+      background: var(--nba-bg);
+      color: var(--nba-text);
+    }
+    body.light {
+      --nba-bg: #f3f5f8;
+      --nba-surface: #ffffff;
+      --nba-surface-2: #f8fafc;
+      --nba-border: #e2e8f0;
+      --nba-text: #0f172a;
+      --nba-muted: #64748b;
+      --nba-chip-bg: #f1f5f9;
+      --nba-chip-hover: #d97706;
+      --nba-accent: #f59e0b;
+      --nba-accent-ink: #0f172a;
+      --nba-ring-hole: #ffffff;
+      --nba-subbox: #f8fafc;
+      --nba-grid: rgba(15, 23, 42, 0.08);
+      --nba-crosshair: rgba(15, 23, 42, 0.55);
+      --nba-tip-bg: #0f172a;
+      --nba-tip-text: #f8fafc;
+      background: var(--nba-bg);
+      color: var(--nba-text);
+    }
+
+    /* ===== 首页网格与比例（参考图2多列紧凑布局） ===== */
+    #kpi-grid {
+      display: grid !important;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      gap: 10px !important;
+    }
+    .kpi {
+      background: var(--nba-surface) !important;
+      border: 1px solid var(--nba-border) !important;
+      color: var(--nba-text) !important;
+      border-radius: 12px !important;
+      padding: 10px 12px !important;
+    }
+    .kpi .label, .kpi .sub { color: var(--nba-muted) !important; }
+
     #squad-grid {
-      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)) !important;
+      display: grid !important;
+      grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)) !important;
       gap: 12px !important;
+      align-items: start !important;
     }
     .node-card {
+      background: var(--nba-surface) !important;
+      border: 1px solid var(--nba-border) !important;
+      color: var(--nba-text) !important;
       padding: 10px !important;
       gap: 7px !important;
       border-radius: 12px !important;
       min-width: 0 !important;
       overflow: hidden !important;
       cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .node-card:hover {
+      border-color: var(--nba-accent) !important;
+      transform: translateY(-1px);
     }
     .res-grid {
       gap: 5px !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
     .res-item {
-      padding: 5px 6px !important;
+      background: var(--nba-subbox) !important;
+      border: 1px solid var(--nba-border) !important;
+      padding: 5px 7px !important;
+      border-radius: 8px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
@@ -105,6 +174,13 @@ function injectStyles() {
       font-size: 10px !important;
       gap: 4px !important;
       white-space: nowrap !important;
+      color: var(--nba-text) !important;
+    }
+    .traf-box {
+      background: var(--nba-subbox) !important;
+      border: 1px solid var(--nba-border) !important;
+      border-radius: 8px !important;
+      padding: 6px 8px !important;
     }
     .ping-list {
       display: flex !important;
@@ -115,12 +191,13 @@ function injectStyles() {
     }
     .ping-row {
       display: grid !important;
-      grid-template-columns: minmax(0, 1fr) auto auto 66px !important;
+      grid-template-columns: minmax(0, 1fr) auto auto 72px !important;
       align-items: center !important;
-      gap: 4px !important;
-      font-size: 10px !important;
+      gap: 5px !important;
+      font-size: 10.5px !important;
       min-width: 0 !important;
       overflow: hidden !important;
+      color: var(--nba-text) !important;
     }
     .ping-name, .ping-ms, .ping-loss {
       white-space: nowrap !important;
@@ -131,7 +208,7 @@ function injectStyles() {
       display: grid !important;
       grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
       gap: 1.5px !important;
-      width: 66px !important;
+      width: 72px !important;
       min-width: 0 !important;
       overflow: hidden !important;
     }
@@ -140,24 +217,27 @@ function injectStyles() {
       width: 100% !important;
       height: 8px !important;
       border-radius: 1.5px !important;
-      background: rgba(148, 163, 184, 0.25) !important;
+      background: rgba(148, 163, 184, 0.28) !important;
     }
     .ping-row .blocks i.g { background: #22c55e !important; }
     .ping-row .blocks i.y { background: #f59e0b !important; }
     .ping-row .blocks i.r { background: #ef4444 !important; }
+    .nc-foot {
+      color: var(--nba-muted) !important;
+      border-top: 1px solid var(--nba-border) !important;
+      padding-top: 6px !important;
+    }
 
-    /* ===== 节点整页详情视图（完全复用主题 CSS 变量） ===== */
+    /* ===== 节点整页详情视图 ===== */
     #nba-detail-page {
       display: none;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       padding: 12px 16px 36px;
       max-width: 1400px;
       margin: 0 auto;
     }
-    #nba-detail-page.active {
-      display: flex;
-    }
+    #nba-detail-page.active { display: flex; }
     .dp-head {
       display: flex;
       flex-wrap: wrap;
@@ -165,259 +245,136 @@ function injectStyles() {
       align-items: center;
       gap: 10px;
       padding: 12px 16px;
-      background: var(--card, rgba(15,23,42,0.85));
-      border: 1px solid var(--border, rgba(148,163,184,0.2));
+      background: var(--nba-surface);
+      border: 1px solid var(--nba-border);
       border-radius: 14px;
     }
-    .dp-head-left {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 0;
-    }
-    .dp-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .dp-title {
-      font-size: 20px;
-      font-weight: 800;
-      margin: 0;
-      color: var(--text, #f8fafc);
-    }
+    .dp-head-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .dp-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dp-title { font-size: 20px; font-weight: 800; margin: 0; color: var(--nba-text); }
     .dp-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #065f46;
-      color: #ecfdf5;
+      font-size: 11px; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; background: #059669; color: #ffffff;
     }
-    .dp-badge.off {
-      background: #475569;
-    }
-    .dp-meta {
-      font-size: 12px;
-      color: var(--muted, #94a3b8);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .dp-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .dp-tabs, .dp-hours, .dp-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
+    .dp-badge.off { background: #64748b; }
+    .dp-meta { font-size: 12px; color: var(--nba-muted); display: flex; flex-wrap: wrap; gap: 10px; }
+    .dp-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .dp-tabs, .dp-hours, .dp-metrics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .dp-chip {
-      padding: 6px 14px;
+      padding: 6px 13px;
       border-radius: 8px;
-      border: 1px solid var(--border, rgba(148,163,184,0.25));
-      background: var(--card, rgba(15,23,42,0.75));
-      color: var(--text, #e2e8f0);
+      border: 1px solid var(--nba-border);
+      background: var(--nba-surface);
+      color: var(--nba-text);
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .dp-chip:hover {
-      border-color: var(--accent, #eab308);
-    }
+    .dp-chip:hover { border-color: var(--nba-chip-hover); }
     .dp-chip.active {
-      background: linear-gradient(135deg, #eab308, #ca8a04);
-      color: #0f172a;
-      border-color: #fde047;
+      background: var(--nba-accent);
+      color: var(--nba-accent-ink);
+      border-color: var(--nba-accent);
     }
     .dp-kpi-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 10px;
     }
     .dp-kpi {
       padding: 12px 14px;
       border-radius: 12px;
-      background: var(--card, rgba(15,23,42,0.85));
-      border: 1px solid var(--border, rgba(148,163,184,0.2));
+      background: var(--nba-surface);
+      border: 1px solid var(--nba-border);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
-    .dp-kpi .k-label {
-      font-size: 11.5px;
-      color: var(--muted, #94a3b8);
-    }
-    .dp-kpi .k-val {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--text, #f8fafc);
-    }
-    .dp-kpi .k-sub {
-      font-size: 11px;
-      color: var(--muted, #94a3b8);
-    }
+    .dp-kpi .k-label { font-size: 11.5px; color: var(--nba-muted); }
+    .dp-kpi .k-val { font-size: 20px; font-weight: 800; color: var(--nba-text); }
+    .dp-kpi .k-sub { font-size: 11px; color: var(--nba-muted); }
     .dp-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 310px;
-      gap: 14px;
+      gap: 12px;
       align-items: start;
     }
-    .dp-main {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      min-width: 0;
-    }
-    .dp-side {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      min-width: 0;
-    }
+    .dp-main, .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .dp-panel {
       padding: 14px;
       border-radius: 14px;
-      background: var(--card, rgba(15,23,42,0.85));
-      border: 1px solid var(--border, rgba(148,163,184,0.2));
+      background: var(--nba-surface);
+      border: 1px solid var(--nba-border);
       min-width: 0;
     }
     .dp-panel-head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px;
     }
-    .dp-panel-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: var(--text, #f8fafc);
-      margin: 0;
-    }
-    .dp-chart-wrap {
-      position: relative;
-      width: 100%;
-      height: 260px;
-      user-select: none;
-    }
-    .dp-chart-wrap.sm {
-      height: 210px;
-    }
-    .dp-chart-wrap canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
+    .dp-panel-title { font-size: 14px; font-weight: 800; color: var(--nba-text); margin: 0; }
+    .dp-chart-wrap { position: relative; width: 100%; height: 260px; user-select: none; }
+    .dp-chart-wrap.sm { height: 210px; }
+    .dp-chart-wrap canvas { display: block; width: 100%; height: 100%; }
     .dp-tooltip {
-      position: absolute;
-      pointer-events: none;
-      display: none;
-      z-index: 20;
-      min-width: 150px;
-      max-width: 240px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(2, 6, 23, 0.94);
-      border: 1px solid rgba(234, 179, 8, 0.55);
-      color: #f8fafc;
-      font-size: 11.5px;
-      line-height: 1.55;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      position: absolute; pointer-events: none; display: none; z-index: 20;
+      min-width: 150px; max-width: 240px; padding: 8px 10px; border-radius: 10px;
+      background: var(--nba-tip-bg); border: 1px solid rgba(245, 158, 11, 0.65);
+      color: var(--nba-tip-text); font-size: 11.5px; line-height: 1.55;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
     }
     .dp-tooltip-time {
-      font-weight: 800;
-      color: #fde047;
-      margin-bottom: 3px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-      padding-bottom: 2px;
+      font-weight: 800; color: #fbbf24; margin-bottom: 3px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25); padding-bottom: 2px;
     }
-    .dp-tooltip-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+    .dp-tooltip-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .dp-tooltip-dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; margin-right: 5px; }
+    .dp-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--nba-muted); margin-top: 8px; }
+    .dp-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dp-ring {
+      width: 76px; height: 76px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .dp-tooltip-dot {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      margin-right: 5px;
+    .dp-ring-hole {
+      width: 58px; height: 58px; border-radius: 50%;
+      background: var(--nba-ring-hole);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: var(--nba-text);
     }
-    .dp-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 11.5px;
-      color: var(--muted, #94a3b8);
-      margin-top: 8px;
-    }
-    .dp-legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .dp-kv {
-      display: grid;
-      grid-template-columns: 88px minmax(0, 1fr);
-      gap: 7px 10px;
-      font-size: 12.5px;
-    }
-    .dp-kv .k { color: var(--muted, #94a3b8); }
-    .dp-kv .v { color: var(--text, #f8fafc); font-weight: 600; word-break: break-all; }
-    .dp-ping-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
+    .dp-subbox { padding: 7px 9px; border-radius: 8px; background: var(--nba-subbox); border: 1px solid var(--nba-border); }
+    .dp-kv { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 7px 10px; font-size: 12.5px; }
+    .dp-kv .k { color: var(--nba-muted); }
+    .dp-kv .v { color: var(--nba-text); font-weight: 600; word-break: break-all; }
+    .dp-ping-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .dp-ping-table th, .dp-ping-table td {
-      padding: 7px 6px;
-      border-bottom: 1px solid var(--border, rgba(148,163,184,0.16));
-      text-align: left;
+      padding: 7px 6px; border-bottom: 1px solid var(--nba-border); text-align: left; color: var(--nba-text);
     }
-    .dp-ping-table th {
-      color: var(--muted, #94a3b8);
-      font-weight: 700;
-    }
+    .dp-ping-table th { color: var(--nba-muted); font-weight: 700; }
+
     @media (max-width: 980px) {
-      .dp-layout {
-        grid-template-columns: 1fr;
-      }
+      .dp-layout { grid-template-columns: 1fr; }
     }
     @media (max-width: 768px) {
       #kpi-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 6px !important;
-      }
-      .kpi { padding: 7px 8px !important; border-radius: 10px !important; }
-      .kpi .label { font-size: 10px !important; }
-      .kpi .val { font-size: 13px !important; }
-      .kpi .sub { display: none !important; }
-      #squad-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 8px !important;
       }
-      .node-card { padding: 7px !important; gap: 5px !important; }
+      .kpi { padding: 8px 10px !important; border-radius: 10px !important; }
+      .kpi .label { font-size: 10.5px !important; }
+      .kpi .val { font-size: 14px !important; }
+      /* 手机端强制一行显示一台机器 */
+      #squad-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      .node-card { padding: 10px !important; gap: 7px !important; }
       .ping-row {
-        grid-template-columns: minmax(0, 1fr) auto auto 54px !important;
-        font-size: 9px !important;
+        grid-template-columns: minmax(0, 1fr) auto auto 72px !important;
+        font-size: 10.5px !important;
       }
-      .ping-row .blocks { width: 54px !important; }
-      .nc-foot { font-size: 9.5px !important; flex-wrap: wrap; gap: 2px; }
-    }
-    @media (max-width: 420px) {
-      #kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      }
+      .ping-row .blocks { width: 72px !important; }
+      .nc-foot { font-size: 10px !important; flex-wrap: wrap; gap: 4px; }
+      #nba-detail-page { padding: 10px 10px 28px; }
     }
   `;
   document.head.appendChild(style);
@@ -743,6 +700,26 @@ async function fetchLoadRecords(uuid, hours = 4) {
   return { records: Array.isArray(json.data?.records) ? json.data.records : [] };
 }
 
+function toEpoch(ts) {
+  const t = typeof ts === "number" ? (ts > 1e12 ? ts : ts * 1000) : Date.parse(ts);
+  return Number.isNaN(t) ? null : t;
+}
+
+function fmtAxisTime(ms) {
+  if (!ms) return "--:--";
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function fmtFullTime(ms) {
+  if (!ms) return "--";
+  const d = new Date(ms);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${mm}-${dd} ${hh}:${mi}`;
+}
+
 function summarizePing(data) {
   const tasks = data.tasks || [];
   const records = data.records || [];
@@ -812,7 +789,7 @@ function renderKpi(list) {
     totalTraffic += t.used;
   }
   document.getElementById("kpi-grid").innerHTML = `
-    <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:var(--ok)">${onlineCount}/${list.length}</div><div class="sub">WS 同步</div></div>
+    <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:#10b981">${onlineCount}/${list.length}</div><div class="sub">WS 同步</div></div>
     <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div><div class="sub">当前分区</div></div>
     <div class="kpi"><div class="label">实时下行</div><div class="val">${fmtSpeed(totalDown)}</div><div class="sub">当前分区</div></div>
     <div class="kpi"><div class="label">内存占用</div><div class="val">${fmtBytes(usedMem)}</div><div class="sub">共 ${fmtBytes(totalMem)}</div></div>
@@ -855,9 +832,9 @@ function barColorHex(pct) {
 }
 
 function barColor(pct) {
-  if (pct >= 85) return "var(--bad)";
-  if (pct >= 65) return "var(--warn)";
-  return "var(--ok)";
+  if (pct >= 85) return "var(--bad, #ef4444)";
+  if (pct >= 65) return "var(--warn, #f59e0b)";
+  return "var(--ok, #22c55e)";
 }
 
 function renderSquad() {
@@ -905,7 +882,7 @@ function renderSquad() {
     const pingHtml = pings.length
       ? pings.map((p) => {
           const ms = p.latest !== null ? `${p.latest.toFixed(0)} ms` : "--";
-          const lossColor = p.loss >= 5 ? "var(--bad)" : p.loss > 0 ? "var(--warn)" : "var(--ok)";
+          const lossColor = p.loss >= 5 ? "#ef4444" : p.loss > 0 ? "#f59e0b" : "#10b981";
           const blocks = Array.from({ length: 10 }, (_, i) => {
             const v = p.tail[i];
             if (v === undefined) return `<i></i>`;
@@ -922,7 +899,7 @@ function renderSquad() {
             </div>
           `;
         }).join("")
-      : `<div class="ping-row"><div class="ping-name" style="color:var(--muted)">暂无Ping任务</div><div class="ping-ms">--</div><div class="ping-loss">--</div><div class="blocks"></div></div>`;
+      : `<div class="ping-row"><div class="ping-name" style="color:var(--nba-muted)">暂无Ping任务</div><div class="ping-ms">--</div><div class="ping-loss">--</div><div class="blocks"></div></div>`;
 
     const trafBlocksOn = Math.round((traf.pct / 100) * 20);
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
@@ -948,17 +925,15 @@ function renderSquad() {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px;">
           <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
           <div style="display:flex;gap:4px;align-items:center;">
-            <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#065f46" : "#334155"};color:#ecfdf5;">${online ? "首发" : "替补"}</span>
-            <button class="btn" type="button" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="登录后保存并同步到 Komari 主题设置">球星照</button>
+            <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#059669" : "#64748b"};color:#ffffff;">${online ? "首发" : "替补"}</span>
+            <button class="btn" type="button" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:var(--nba-surface-2);color:var(--nba-text);border-color:var(--nba-border);" title="登录后保存并同步到 Komari 主题设置">球星照</button>
           </div>
         </div>
 
         <div style="position:relative;padding:0 4px 1px;">
-          <svg viewBox="0 0 280 360" style="width:100%;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 8px 14px ${skin.glow});">
+          <svg viewBox="0 0 280 360" style="width:100%;max-height:245px;aspect-ratio:280 / 360;display:block;margin:0 auto;filter:drop-shadow(0 6px 12px ${skin.glow});">
             <defs>
-              <clipPath id="${uid}-clip">
-                <path d="${SHIELD_D}" />
-              </clipPath>
+              <clipPath id="${uid}-clip"><path d="${SHIELD_D}" /></clipPath>
               <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="${skin.c1}" />
                 <stop offset="35%" stop-color="${skin.c2}" />
@@ -981,7 +956,6 @@ function renderSquad() {
 
             <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${rating}</text>
             <text x="48" y="106" fill="#f8fafc" font-size="13" font-weight="800" opacity="0.95">${esc(regionCode)} · ${pos}</text>
-
             <text x="140" y="264" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900">${esc(regionCode)} · ${esc(String(n.name || "未命名").slice(0, 16))}</text>
 
             <g transform="translate(36, 276)">
@@ -1008,13 +982,13 @@ function renderSquad() {
           </div>
 
           <div style="display:flex;justify-content:center;gap:4px;margin-top:3px;font-size:9px;font-weight:700;">
-            <span style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${esc(regionCode)}</span>
-            <span style="background:#0f172a;color:#93c5fd;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${archShort}</span>
-            <span style="background:#0f172a;color:#fde68a;border:1px solid #334155;padding:1px 6px;border-radius:4px;">${osShort}</span>
+            <span style="background:var(--nba-surface-2);color:var(--nba-text);border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${esc(regionCode)}</span>
+            <span style="background:var(--nba-surface-2);color:#0284c7;border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${archShort}</span>
+            <span style="background:var(--nba-surface-2);color:#d97706;border:1px solid var(--nba-border);padding:1px 6px;border-radius:4px;">${osShort}</span>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--muted);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--nba-muted);">
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(skin.label)} · ${esc(n.cpu_name || "未知")}</span>
           <span style="flex-shrink:0;">${priceText}</span>
         </div>
@@ -1034,7 +1008,7 @@ function renderSquad() {
           </div>
           <div class="res-item">
             <div class="r-top"><span>负载</span><b>${load1.toFixed(2)}</b></div>
-            <div class="r-bar"><i style="width:${Math.min(100, load1 * 25)}%;background:var(--info)"></i></div>
+            <div class="r-bar"><i style="width:${Math.min(100, load1 * 25)}%;background:#0ea5e9"></i></div>
           </div>
         </div>
 
@@ -1131,26 +1105,6 @@ function ensureAvatarBackupButton() {
   actions.insertBefore(btn, actions.firstChild);
 }
 
-function toEpoch(ts) {
-  const t = typeof ts === "number" ? (ts > 1e12 ? ts : ts * 1000) : Date.parse(ts);
-  return Number.isNaN(t) ? null : t;
-}
-
-function fmtAxisTime(ms) {
-  if (!ms) return "--:--";
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function fmtFullTime(ms) {
-  if (!ms) return "--";
-  const d = new Date(ms);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mi = String(d.getMinutes()).padStart(2, "0");
-  return `${mm}-${dd} ${hh}:${mi}`;
-}
-
 /* ===== 首页 / 整页详情页 视图切换 ===== */
 const HOME_SECTION_IDS = ["expiry-banner", "region-tabs", "kpi-grid", "squad-grid"];
 
@@ -1161,9 +1115,7 @@ function setHomeVisible(visible) {
     if (visible) {
       el.style.display = el.dataset.origDisplay ?? "";
     } else {
-      if (el.dataset.origDisplay === undefined) {
-        el.dataset.origDisplay = el.style.display || "";
-      }
+      if (el.dataset.origDisplay === undefined) el.dataset.origDisplay = el.style.display || "";
       el.style.display = "none";
     }
   }
@@ -1172,9 +1124,7 @@ function setHomeVisible(visible) {
     if (visible) {
       filterBar.style.display = filterBar.dataset.origDisplay ?? "";
     } else {
-      if (filterBar.dataset.origDisplay === undefined) {
-        filterBar.dataset.origDisplay = filterBar.style.display || "";
-      }
+      if (filterBar.dataset.origDisplay === undefined) filterBar.dataset.origDisplay = filterBar.style.display || "";
       filterBar.style.display = "none";
     }
   }
@@ -1186,11 +1136,8 @@ function ensureDetailPageEl() {
   page = document.createElement("section");
   page.id = "nba-detail-page";
   const anchor = document.getElementById("squad-grid");
-  if (anchor && anchor.parentNode) {
-    anchor.parentNode.insertBefore(page, anchor);
-  } else {
-    document.body.appendChild(page);
-  }
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(page, anchor);
+  else document.body.appendChild(page);
   return page;
 }
 
@@ -1213,16 +1160,12 @@ async function openNodeDetailPage(uuid, { pushHash = true } = {}) {
   state.detail.uuid = uuid;
   if (pushHash) {
     const targetHash = `#/node/${encodeURIComponent(uuid)}`;
-    if (window.location.hash !== targetHash) {
-      window.history.pushState(null, "", targetHash);
-    }
+    if (window.location.hash !== targetHash) window.history.pushState(null, "", targetHash);
   }
-
   setHomeVisible(false);
   const page = ensureDetailPageEl();
   page.classList.add("active");
   window.scrollTo({ top: 0, behavior: "instant" });
-
   renderDetailPage();
   await loadDetailRecords(uuid, state.detail.hours);
 }
@@ -1237,9 +1180,7 @@ async function loadDetailRecords(uuid, hours) {
     if (state.detail.uuid !== uuid || state.detail.hours !== hours) return;
     state.detail.loadData = loadData;
     state.detail.pingData = pingData;
-    if (pingData.tasks.length) {
-      state.pingPreview[uuid] = summarizePing(pingData);
-    }
+    if (pingData.tasks.length) state.pingPreview[uuid] = summarizePing(pingData);
   } catch {
   } finally {
     if (state.detail.uuid === uuid) {
@@ -1252,8 +1193,6 @@ async function loadDetailRecords(uuid, hours) {
 function updateDetailHeaderOnly() {
   const uuid = state.detail.uuid;
   if (!uuid) return;
-  const node = state.nodes.find((n) => n.uuid === uuid);
-  if (!node) return;
   const live = state.liveMap[uuid];
   const badge = document.getElementById("dp-online-badge");
   if (badge) {
@@ -1262,7 +1201,6 @@ function updateDetailHeaderOnly() {
   }
 }
 
-/* ===== 精确时间轴 + 鼠标悬停垂直虚线准星 Canvas 图表 ===== */
 function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, yMax = null, formatVal = null }) {
   if (!wrapEl) return;
   wrapEl.innerHTML = `<canvas></canvas><div class="dp-tooltip"></div>`;
@@ -1280,10 +1218,11 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
   canvas.style.height = `${height}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const isLight = state.theme === "light";
-  const textColor = isLight ? "#475569" : "#94a3b8";
-  const gridColor = isLight ? "rgba(15,23,42,0.08)" : "rgba(148,163,184,0.14)";
-  const pad = { top: 18, right: 16, bottom: 28, left: 54 };
+  const styles = getComputedStyle(document.body);
+  const textColor = styles.getPropertyValue("--nba-muted").trim() || "#94a3b8";
+  const gridColor = styles.getPropertyValue("--nba-grid").trim() || "rgba(148,163,184,0.14)";
+  const crosshairColor = styles.getPropertyValue("--nba-crosshair").trim() || "rgba(253,224,71,0.78)";
+  const pad = { top: 18, right: 16, bottom: 28, left: 56 };
   const plotW = Math.max(10, width - pad.left - pad.right);
   const plotH = Math.max(10, height - pad.top - pad.bottom);
 
@@ -1299,17 +1238,11 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
   if (maxV <= minV) maxV = minV + 10;
 
   const fmt = formatVal || ((v) => `${Number(v).toFixed(unit === "%" ? 2 : 1)}${unit ? " " + unit : ""}`);
-
-  const xOf = (i) => {
-    if (times.length <= 1) return pad.left + plotW / 2;
-    return pad.left + (i / (times.length - 1)) * plotW;
-  };
+  const xOf = (i) => (times.length <= 1 ? pad.left + plotW / 2 : pad.left + (i / (times.length - 1)) * plotW);
   const yOf = (v) => pad.top + plotH - ((v - minV) / (maxV - minV)) * plotH;
 
   function renderFrame(hoverIdx = -1) {
     ctx.clearRect(0, 0, width, height);
-
-    // 水平网格与 Y 轴
     ctx.font = "11px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
@@ -1337,7 +1270,6 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
       return;
     }
 
-    // X 轴时间刻度
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const maxLabels = Math.min(6, times.length);
@@ -1347,26 +1279,17 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
       ctx.fillText(fmtAxisTime(times[idx]), xOf(idx), pad.top + plotH + 8);
     }
 
-    // 绘制折线与半透明填充
     for (const s of series) {
       ctx.beginPath();
       let started = false;
       const pts = [];
       for (let i = 0; i < times.length; i++) {
         const v = s.values[i];
-        if (v === null || v === undefined || !Number.isFinite(v)) {
-          started = false;
-          continue;
-        }
+        if (v === null || v === undefined || !Number.isFinite(v)) { started = false; continue; }
         const x = xOf(i);
         const y = yOf(Math.max(minV, Math.min(maxV, v)));
         pts.push({ x, y });
-        if (!started) {
-          ctx.moveTo(x, y);
-          started = true;
-        } else {
-          ctx.lineTo(x, y);
-        }
+        if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
       }
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 2;
@@ -1376,17 +1299,16 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
         ctx.lineTo(pts[pts.length - 1].x, pad.top + plotH);
         ctx.lineTo(pts[0].x, pad.top + plotH);
         ctx.closePath();
-        ctx.fillStyle = s.fill || `${s.color}28`;
+        ctx.fillStyle = s.fill || `${s.color}24`;
         ctx.fill();
       }
     }
 
-    // 鼠标悬停：垂直虚线 + 高亮圆点
     if (hoverIdx >= 0 && hoverIdx < times.length) {
       const hx = xOf(hoverIdx);
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = isLight ? "rgba(15,23,42,0.55)" : "rgba(253,224,71,0.75)";
+      ctx.strokeStyle = crosshairColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(hx, pad.top);
@@ -1410,7 +1332,6 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
   }
 
   renderFrame(-1);
-
   if (!hasData) return;
 
   canvas.onmousemove = (e) => {
@@ -1440,23 +1361,16 @@ function drawInteractiveLineChart(wrapEl, { times, series, unit = "", yMin = 0, 
   };
 }
 
-/* ===== 将 Ping 原始记录按统一时间颗粒对齐（修复三网数值与折线对不上的问题） ===== */
 function buildAlignedPingSeries(pingData, hours) {
   const tasks = (pingData?.tasks || []).slice(0, 6);
   const records = pingData?.records || [];
-  if (!tasks.length || !records.length) {
-    return { times: [], rttSeries: [], lossSeries: [], stats: [] };
-  }
+  if (!tasks.length || !records.length) return { times: [], rttSeries: [], lossSeries: [], stats: [] };
 
-  // 按时间窗自动选择分桶粒度，确保每条线路同一时间列精确对应
   const bucketSec = hours <= 1 ? 60 : hours <= 4 ? 120 : hours <= 12 ? 300 : 600;
   const bucketMs = bucketSec * 1000;
   const bucketSet = new Set();
   const taskBuckets = new Map();
-
-  for (const t of tasks) {
-    taskBuckets.set(t.id, new Map());
-  }
+  for (const t of tasks) taskBuckets.set(t.id, new Map());
 
   for (const r of records) {
     const map = taskBuckets.get(r.task_id);
@@ -1468,49 +1382,39 @@ function buildAlignedPingSeries(pingData, hours) {
     if (!map.has(b)) map.set(b, { sum: 0, ok: 0, fail: 0 });
     const cell = map.get(b);
     const val = Number(r.value);
-    if (val >= 0 && Number.isFinite(val)) {
-      cell.sum += val;
-      cell.ok += 1;
-    } else {
-      cell.fail += 1;
-    }
+    if (val >= 0 && Number.isFinite(val)) { cell.sum += val; cell.ok += 1; }
+    else { cell.fail += 1; }
   }
 
   const times = Array.from(bucketSet).sort((a, b) => a - b);
-  const rttSeries = [];
-  const lossSeries = [];
-  const stats = [];
+  const rttSeries = [], lossSeries = [], stats = [];
 
   tasks.forEach((t, idx) => {
     const color = COLORS[idx % COLORS.length];
     const map = taskBuckets.get(t.id);
-    let totalSum = 0;
-    let totalOk = 0;
-    let totalFail = 0;
+    let totalSum = 0, totalOk = 0, totalFail = 0;
 
     const rttValues = times.map((b) => {
       const c = map.get(b);
       if (!c) return null;
-      totalSum += c.sum;
-      totalOk += c.ok;
-      totalFail += c.fail;
+      totalSum += c.sum; totalOk += c.ok; totalFail += c.fail;
       return c.ok > 0 ? Number((c.sum / c.ok).toFixed(2)) : null;
     });
-
     const lossValues = times.map((b) => {
       const c = map.get(b);
       if (!c) return null;
       const total = c.ok + c.fail;
       return total > 0 ? Number(((c.fail / total) * 100).toFixed(2)) : null;
     });
-
     const total = totalOk + totalFail;
-    const avgRtt = totalOk > 0 ? totalSum / totalOk : null;
-    const lossPct = total > 0 ? (totalFail / total) * 100 : 0;
-
+    stats.push({
+      id: t.id, name: t.name, color,
+      avgRtt: totalOk > 0 ? totalSum / totalOk : null,
+      lossPct: total > 0 ? (totalFail / total) * 100 : 0,
+      ok: totalOk, fail: totalFail,
+    });
     rttSeries.push({ name: t.name, color, values: rttValues });
     lossSeries.push({ name: t.name, color, values: lossValues });
-    stats.push({ id: t.id, name: t.name, color, avgRtt, lossPct, ok: totalOk, fail: totalFail });
   });
 
   return { times, rttSeries, lossSeries, stats };
@@ -1520,7 +1424,6 @@ function buildLoadSeries(loadData, node) {
   const records = (loadData?.records || [])
     .slice()
     .sort((a, b) => (toEpoch(a.time || a.ts) || 0) - (toEpoch(b.time || b.ts) || 0));
-
   const times = records.map((r) => toEpoch(r.time || r.ts)).filter(Boolean);
   const memTotal = Number(node.mem_total) || 0;
   const diskTotal = Number(node.disk_total) || 0;
@@ -1528,16 +1431,8 @@ function buildLoadSeries(loadData, node) {
   return {
     times,
     cpu: records.map((r) => Number(r?.cpu ?? r?.cpu_usage ?? 0)),
-    ramPct: records.map((r) => {
-      const used = Number(r?.ram ?? r?.ram_used ?? 0);
-      const total = Number(r?.ram_total ?? memTotal) || 1;
-      return (used / total) * 100;
-    }),
-    diskPct: records.map((r) => {
-      const used = Number(r?.disk ?? r?.disk_used ?? 0);
-      const total = Number(r?.disk_total ?? diskTotal) || 1;
-      return (used / total) * 100;
-    }),
+    ramPct: records.map((r) => (Number(r?.ram ?? r?.ram_used ?? 0) / (Number(r?.ram_total ?? memTotal) || 1)) * 100),
+    diskPct: records.map((r) => (Number(r?.disk ?? r?.disk_used ?? 0) / (Number(r?.disk_total ?? diskTotal) || 1)) * 100),
     load1: records.map((r) => Number(r?.load ?? r?.load1 ?? 0)),
     netUp: records.map((r) => Number(r?.net_out ?? r?.up ?? 0)),
     netDown: records.map((r) => Number(r?.net_in ?? r?.down ?? 0)),
@@ -1556,10 +1451,10 @@ function renderSideColumn(node, live, mem, disk, traf) {
     <div class="dp-panel">
       <div class="dp-panel-head"><h3 class="dp-panel-title">流量与续费</h3></div>
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
-        <div style="width:76px;height:76px;border-radius:50%;background:conic-gradient(#eab308 ${ringDeg}deg, rgba(148,163,184,0.2) 0deg);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <div style="width:58px;height:58px;border-radius:50%;background:var(--card,#0f172a);display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <div class="dp-ring" style="background:conic-gradient(#f59e0b ${ringDeg}deg, var(--nba-border) 0deg);">
+          <div class="dp-ring-hole">
             <b style="font-size:12px;">${traf.limit > 0 ? traf.pct.toFixed(1) + "%" : "∞"}</b>
-            <span style="font-size:9px;color:var(--muted);">已用</span>
+            <span style="font-size:9px;color:var(--nba-muted);">已用</span>
           </div>
         </div>
         <div style="font-size:12px;line-height:1.8;min-width:0;">
@@ -1569,8 +1464,8 @@ function renderSideColumn(node, live, mem, disk, traf) {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;">
-        <div style="padding:7px 9px;border-radius:8px;background:rgba(148,163,184,0.08);">到期：<b>${esc(dueText)}</b></div>
-        <div style="padding:7px 9px;border-radius:8px;background:rgba(148,163,184,0.08);">费用：<b>${priceText}</b></div>
+        <div class="dp-subbox">到期：<b>${esc(dueText)}</b></div>
+        <div class="dp-subbox">费用：<b>${priceText}</b></div>
       </div>
     </div>
 
@@ -1606,15 +1501,9 @@ function renderDetailPage() {
 
   const aligned = buildAlignedPingSeries(state.detail.pingData, state.detail.hours);
   const avgAllRtt = aligned.stats.filter((s) => s.avgRtt !== null);
-  const overallRtt = avgAllRtt.length
-    ? (avgAllRtt.reduce((a, b) => a + b.avgRtt, 0) / avgAllRtt.length).toFixed(2) + " ms"
-    : "--";
-  const overallLoss = aligned.stats.length
-    ? (aligned.stats.reduce((a, b) => a + b.lossPct, 0) / aligned.stats.length).toFixed(2) + "%"
-    : "--";
-  const maxLoss = aligned.stats.length
-    ? Math.max(...aligned.stats.map((s) => s.lossPct)).toFixed(2) + "%"
-    : "--";
+  const overallRtt = avgAllRtt.length ? (avgAllRtt.reduce((a, b) => a + b.avgRtt, 0) / avgAllRtt.length).toFixed(2) + " ms" : "--";
+  const overallLoss = aligned.stats.length ? (aligned.stats.reduce((a, b) => a + b.lossPct, 0) / aligned.stats.length).toFixed(2) + "%" : "--";
+  const maxLoss = aligned.stats.length ? Math.max(...aligned.stats.map((s) => s.lossPct)).toFixed(2) + "%" : "--";
 
   const hoursHtml = [1, 4, 12, 24]
     .map((h) => `<button type="button" class="dp-chip ${state.detail.hours === h ? "active" : ""}" data-dp-hour="${h}">${h}小时</button>`)
@@ -1660,15 +1549,13 @@ function renderDetailPage() {
         <div class="dp-kpi"><span class="k-label">监控任务</span><span class="k-val">${aligned.stats.length}</span><span class="k-sub">${state.detail.hours}小时窗口</span></div>
         <div class="dp-kpi"><span class="k-label">平均 RTT</span><span class="k-val">${overallRtt}</span><span class="k-sub">同桶对齐均值</span></div>
         <div class="dp-kpi"><span class="k-label">平均丢包</span><span class="k-val">${overallLoss}</span><span class="k-sub">全线路平均</span></div>
-        <div class="dp-kpi"><span class="k-label">最高丢包</span><span class="k-val" style="color:${parseFloat(maxLoss) > 1 ? "var(--warn,#f59e0b)" : "var(--ok,#22c55e)"}">${maxLoss}</span><span class="k-sub">单线路峰值</span></div>
+        <div class="dp-kpi"><span class="k-label">最高丢包</span><span class="k-val" style="color:${parseFloat(maxLoss) > 1 ? "#f59e0b" : "#10b981"}">${maxLoss}</span><span class="k-sub">单线路峰值</span></div>
       </div>
 
       <div class="dp-layout">
         <div class="dp-main">
           <div class="dp-panel">
-            <div class="dp-panel-head">
-              <h3 class="dp-panel-title">三网 RTT 延迟趋势（悬停查看各时间点精确值）</h3>
-            </div>
+            <div class="dp-panel-head"><h3 class="dp-panel-title">三网 RTT 延迟趋势（悬停查看各时间点精确值）</h3></div>
             <div class="dp-chart-wrap" id="dp-chart-ping-rtt"></div>
             <div class="dp-legend">
               ${aligned.stats.map((s) => `<span class="dp-legend-item"><i class="dp-tooltip-dot" style="background:${s.color}"></i>${esc(s.name)}（均 ${s.avgRtt !== null ? s.avgRtt.toFixed(2) + " ms" : "--"}）</span>`).join("")}
@@ -1676,9 +1563,7 @@ function renderDetailPage() {
           </div>
 
           <div class="dp-panel">
-            <div class="dp-panel-head">
-              <h3 class="dp-panel-title">三网丢包率趋势（%）</h3>
-            </div>
+            <div class="dp-panel-head"><h3 class="dp-panel-title">三网丢包率趋势（%）</h3></div>
             <div class="dp-chart-wrap sm" id="dp-chart-ping-loss"></div>
             <div class="dp-legend">
               ${aligned.stats.map((s) => `<span class="dp-legend-item"><i class="dp-tooltip-dot" style="background:${s.color}"></i>${esc(s.name)}（丢包 ${s.lossPct.toFixed(2)}%）</span>`).join("")}
@@ -1698,11 +1583,11 @@ function renderDetailPage() {
                       <tr>
                         <td><i class="dp-tooltip-dot" style="background:${s.color}"></i>${esc(s.name)}</td>
                         <td><b>${s.avgRtt !== null ? s.avgRtt.toFixed(1) + " ms" : "--"}</b></td>
-                        <td style="color:${s.lossPct >= 5 ? "var(--bad,#ef4444)" : s.lossPct > 0 ? "var(--warn,#f59e0b)" : "var(--ok,#22c55e)"}">${s.lossPct.toFixed(2)}%</td>
+                        <td style="color:${s.lossPct >= 5 ? "#ef4444" : s.lossPct > 0 ? "#f59e0b" : "#10b981"}">${s.lossPct.toFixed(2)}%</td>
                         <td>${s.ok + s.fail}</td>
                       </tr>
                     `).join("")
-                    : `<tr><td colspan="4" style="color:var(--muted);">暂无 Ping 任务</td></tr>`
+                    : `<tr><td colspan="4" style="color:var(--nba-muted);">暂无 Ping 任务</td></tr>`
                 }
               </tbody>
             </table>
@@ -1752,7 +1637,7 @@ function renderDetailPage() {
           <span>${esc(node.virtualization || "--")}</span>
         </div>
       </div>
-      <div style="font-size:12px;color:var(--muted);">${state.detail.loading ? "正在加载采样..." : `采样窗口：${state.detail.hours} 小时`}</div>
+      <div style="font-size:12px;color:var(--nba-muted);">${state.detail.loading ? "正在加载采样..." : `采样窗口：${state.detail.hours} 小时`}</div>
     </div>
 
     <div class="dp-toolbar">
@@ -1767,53 +1652,34 @@ function renderDetailPage() {
     ${mainHtml}
   `;
 
-  // 渲染当前 Tab 的交互式 Canvas 图表
   if (state.detail.tab === "load") {
     const ld = buildLoadSeries(state.detail.loadData, node);
     const wrap = document.getElementById("dp-chart-load-main");
     const legend = document.getElementById("dp-legend-load-main");
-    let series = [];
-    let unit = "%";
-    let formatVal = null;
-
-    if (state.detail.loadMetric === "cpu") {
-      series = [{ name: "CPU 使用率", color: "#eab308", values: ld.cpu }];
-    } else if (state.detail.loadMetric === "ram") {
-      series = [{ name: "内存使用率", color: "#a855f7", values: ld.ramPct }];
-    } else if (state.detail.loadMetric === "disk") {
-      series = [{ name: "磁盘使用率", color: "#22c55e", values: ld.diskPct }];
-    } else if (state.detail.loadMetric === "load") {
+    let series = [], unit = "%", formatVal = null;
+    if (state.detail.loadMetric === "cpu") series = [{ name: "CPU 使用率", color: "#eab308", values: ld.cpu }];
+    else if (state.detail.loadMetric === "ram") series = [{ name: "内存使用率", color: "#a855f7", values: ld.ramPct }];
+    else if (state.detail.loadMetric === "disk") series = [{ name: "磁盘使用率", color: "#22c55e", values: ld.diskPct }];
+    else if (state.detail.loadMetric === "load") {
       series = [{ name: "系统负载 (1m)", color: "#38bdf8", values: ld.load1 }];
-      unit = "";
-      formatVal = (v) => Number(v).toFixed(2);
+      unit = ""; formatVal = (v) => Number(v).toFixed(2);
     } else {
       series = [
         { name: "上行速率", color: "#22c55e", values: ld.netUp },
         { name: "下行速率", color: "#38bdf8", values: ld.netDown },
       ];
-      unit = "";
-      formatVal = (v) => fmtSpeed(v);
+      unit = ""; formatVal = (v) => fmtSpeed(v);
     }
-
     drawInteractiveLineChart(wrap, { times: ld.times, series, unit, yMin: 0, formatVal });
     if (legend) {
       legend.innerHTML = series.map((s) => `<span class="dp-legend-item"><i class="dp-tooltip-dot" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
     }
   } else if (state.detail.tab === "ping") {
     drawInteractiveLineChart(document.getElementById("dp-chart-ping-rtt"), {
-      times: aligned.times,
-      series: aligned.rttSeries,
-      unit: "ms",
-      yMin: 0,
-      formatVal: (v) => `${Number(v).toFixed(2)} ms`,
+      times: aligned.times, series: aligned.rttSeries, unit: "ms", yMin: 0, formatVal: (v) => `${Number(v).toFixed(2)} ms`,
     });
     drawInteractiveLineChart(document.getElementById("dp-chart-ping-loss"), {
-      times: aligned.times,
-      series: aligned.lossSeries,
-      unit: "%",
-      yMin: 0,
-      yMax: 100,
-      formatVal: (v) => `${Number(v).toFixed(2)}%`,
+      times: aligned.times, series: aligned.lossSeries, unit: "%", yMin: 0, yMax: 100, formatVal: (v) => `${Number(v).toFixed(2)}%`,
     });
   } else {
     const ld = buildLoadSeries(state.detail.loadData, node);
@@ -1823,25 +1689,16 @@ function renderDetailPage() {
         { name: "下行累计", color: "#38bdf8", values: ld.trafDown },
         { name: "上行累计", color: "#22c55e", values: ld.trafUp },
       ],
-      unit: "",
-      yMin: 0,
-      formatVal: (v) => fmtBytes(v),
+      unit: "", yMin: 0, formatVal: (v) => fmtBytes(v),
     });
   }
 
-  // 绑定详情页交互
   document.getElementById("dp-back-btn")?.addEventListener("click", () => backToHome(true));
   page.querySelectorAll("[data-dp-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.detail.tab = btn.getAttribute("data-dp-tab");
-      renderDetailPage();
-    });
+    btn.addEventListener("click", () => { state.detail.tab = btn.getAttribute("data-dp-tab"); renderDetailPage(); });
   });
   page.querySelectorAll("[data-dp-metric]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.detail.loadMetric = btn.getAttribute("data-dp-metric");
-      renderDetailPage();
-    });
+    btn.addEventListener("click", () => { state.detail.loadMetric = btn.getAttribute("data-dp-metric"); renderDetailPage(); });
   });
   page.querySelectorAll("[data-dp-hour]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1874,11 +1731,8 @@ function bindEvents() {
 
   document.getElementById("btn-refresh")?.addEventListener("click", async () => {
     await syncRemoteAvatars({ rerender: !state.detail.uuid });
-    if (state.detail.uuid) {
-      await loadDetailRecords(state.detail.uuid, state.detail.hours);
-    } else {
-      await refreshAllCardPings();
-    }
+    if (state.detail.uuid) await loadDetailRecords(state.detail.uuid, state.detail.hours);
+    else await refreshAllCardPings();
   });
 
   document.getElementById("region-tabs")?.addEventListener("click", (e) => {
@@ -1889,20 +1743,9 @@ function bindEvents() {
     renderSquad();
   });
 
-  document.getElementById("filter-status")?.addEventListener("change", (e) => {
-    state.status = e.target.value;
-    renderSquad();
-  });
-
-  document.getElementById("filter-sort")?.addEventListener("change", (e) => {
-    state.sort = e.target.value;
-    renderSquad();
-  });
-
-  document.getElementById("filter-search")?.addEventListener("input", (e) => {
-    state.search = e.target.value;
-    renderSquad();
-  });
+  document.getElementById("filter-status")?.addEventListener("change", (e) => { state.status = e.target.value; renderSquad(); });
+  document.getElementById("filter-sort")?.addEventListener("change", (e) => { state.sort = e.target.value; renderSquad(); });
+  document.getElementById("filter-search")?.addEventListener("input", (e) => { state.search = e.target.value; renderSquad(); });
 
   document.getElementById("squad-grid")?.addEventListener("click", (e) => {
     const editBtn = e.target.closest("[data-edit-avatar]");
@@ -1919,9 +1762,7 @@ function bindEvents() {
   });
 
   window.addEventListener("popstate", syncRouteFromHash);
-  window.addEventListener("resize", () => {
-    if (state.detail.uuid) renderDetailPage();
-  });
+  window.addEventListener("resize", () => { if (state.detail.uuid) renderDetailPage(); });
 }
 
 async function boot() {
