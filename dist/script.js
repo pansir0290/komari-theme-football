@@ -10,7 +10,7 @@ const GH_AVATAR_CONFIG = {
   branch: "main",
   path: "avatars.json",
   rawUrl: "https://raw.githubusercontent.com/pansir0290/komari-theme-football/main/avatars.json",
-  fallbackPat: "",
+  fallbackPat: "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",
   syncIntervalMs: 5 * 60 * 1000,
 };
 
