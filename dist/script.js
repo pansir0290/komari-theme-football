@@ -3,11 +3,7 @@ const THEME_KEY = "komari_football_theme_v1";
 const PREF_KEY = "komari_football_card_prefs_v1";
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
-// 默认球员立绘映射：支持 "assets/players/jp.png" 或外链；留空则使用内置盾牌球星剪影
-const PLAYER_AVATARS = {
-  // "节点uuid": "assets/players/messi.png",
-  // "Nobrandjp": "assets/players/jp.png",
-};
+const PLAYER_AVATARS = {};
 
 const REGION_NAMES = {
   HK: "香港", JP: "日本", SG: "新加坡", TW: "台湾", KR: "韩国", CN: "中国",
@@ -49,6 +45,14 @@ function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
+}
+
+function isSafeAvatarUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return true;
+  if (/^https:\/\//i.test(s)) return true;
+  if (/^(?:\.\/|\/)?assets\/[\w./-]+$/i.test(s)) return true;
+  return false;
 }
 
 function applyTheme() {
@@ -139,7 +143,8 @@ function positionTag(node) {
 
 function getAvatarUrl(node) {
   const custom = state.cardPrefs[node.uuid]?.avatar;
-  return (custom && custom.trim()) || PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
+  const candidate = (custom && custom.trim()) || PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
+  return isSafeAvatarUrl(candidate) ? candidate : "";
 }
 
 function shieldSilhouetteSvg() {
@@ -354,13 +359,6 @@ function barColor(pct) {
   return "var(--ok)";
 }
 
-function cardTierClass(ovr, online) {
-  if (!online) return "tier-off";
-  if (ovr >= 82) return "tier-gold";
-  if (ovr >= 74) return "tier-toty";
-  return "tier-emerald";
-}
-
 function renderSquad() {
   const list = filteredNodes();
   renderKpi(list);
@@ -419,7 +417,6 @@ function renderSquad() {
     const trafBlocksOn = Math.round((traf.pct / 100) * 20);
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
 
-    // 左侧独立 FUT 盾牌卡面（真正有收腰/收尖轮廓，且能承载立绘）
     const shieldMedia = avatarUrl
       ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;" onerror="this.remove()" />`
       : shieldSilhouetteSvg();
@@ -455,7 +452,7 @@ function renderSquad() {
                 <div class="fut-name" style="font-size:15px;">${esc(n.name || "未命名")}</div>
                 <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
               </div>
-              <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 7px;font-size:10px;flex-shrink:0;" title="设置该节点球员立绘">卡面</button>
+              <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 7px;font-size:10px;flex-shrink:0;" title="填入外部图床直链或本地路径">卡面</button>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
               <span class="due-tag ${dueClass}">${esc(dueText)}</span>
@@ -516,13 +513,50 @@ function promptNodeAvatar(uuid) {
   if (!node) return;
   const current = state.cardPrefs[uuid]?.avatar || "";
   const input = window.prompt(
-    `为「${node.name}」设置球员卡面图片（支持本地 assets/players/xxx.png 或外链，留空恢复默认盾牌剪影）：`,
+    `为「${node.name}」填入外部图床直链（需 https://... 或 assets/players/...，留空恢复默认盾牌剪影）：`,
     current
   );
   if (input === null) return;
-  state.cardPrefs[uuid] = { ...(state.cardPrefs[uuid] || {}), avatar: input.trim() };
+  const trimmed = input.trim();
+  if (!isSafeAvatarUrl(trimmed)) {
+    window.alert("仅支持 https:// 直链或 assets/ 开头的相对路径，已取消保存。");
+    return;
+  }
+  state.cardPrefs[uuid] = { ...(state.cardPrefs[uuid] || {}), avatar: trimmed };
   saveCardPrefs();
   renderSquad();
+}
+
+function ensureAvatarBackupButton() {
+  const actions = document.querySelector(".topbar .actions");
+  if (!actions || document.getElementById("btn-avatar-io")) return;
+  const btn = document.createElement("button");
+  btn.className = "btn";
+  btn.id = "btn-avatar-io";
+  btn.textContent = "卡面备份";
+  btn.onclick = () => {
+    const exported = JSON.stringify(state.cardPrefs, null, 2);
+    const next = window.prompt(
+      "当前卡面映射 JSON（复制可备份；粘贴新 JSON 可覆盖导入）：",
+      exported
+    );
+    if (next === null) return;
+    try {
+      const parsed = JSON.parse(next);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("格式无效");
+      const cleaned = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        const url = typeof v === "string" ? v.trim() : String(v?.avatar || "").trim();
+        if (isSafeAvatarUrl(url)) cleaned[k] = { avatar: url };
+      }
+      state.cardPrefs = cleaned;
+      saveCardPrefs();
+      renderSquad();
+    } catch {
+      window.alert("JSON 格式不正确，未导入。");
+    }
+  };
+  actions.insertBefore(btn, actions.firstChild);
 }
 
 function toEpoch(ts) {
@@ -892,6 +926,7 @@ function setStatusFilter(nextStatus) {
 }
 
 function bindEvents() {
+  ensureAvatarBackupButton();
   document.getElementById("btn-theme").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; applyTheme(); };
   document.getElementById("expiry-banner").onclick = () => {
     state.region = "ALL"; state.sort = "due";
