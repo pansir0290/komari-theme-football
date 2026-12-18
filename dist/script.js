@@ -11,6 +11,37 @@ const REGION_NAMES = {
   FR: "法国", NL: "荷兰", CH: "瑞士", SE: "瑞典", FI: "芬兰", AU: "澳大利亚",
 };
 
+const CARD_THEMES = [
+  {
+    name: "toty",
+    grad: "linear-gradient(160deg,#3b82f6 0%,#1d4ed8 48%,#0f172a 100%)",
+    border: "#fbbf24",
+    glow: "rgba(59,130,246,0.42)",
+    badgeBg: "rgba(15,23,42,0.78)",
+  },
+  {
+    name: "neon",
+    grad: "linear-gradient(160deg,#a855f7 0%,#4f46e5 52%,#090d16 100%)",
+    border: "#38bdf8",
+    glow: "rgba(168,85,247,0.42)",
+    badgeBg: "rgba(15,23,42,0.78)",
+  },
+  {
+    name: "crimson",
+    grad: "linear-gradient(160deg,#ef4444 0%,#10b981 58%,#052e16 100%)",
+    border: "#f59e0b",
+    glow: "rgba(239,68,68,0.36)",
+    badgeBg: "rgba(15,23,42,0.78)",
+  },
+  {
+    name: "gold",
+    grad: "linear-gradient(160deg,#fde68a 0%,#d97706 48%,#451a03 100%)",
+    border: "#fef08a",
+    glow: "rgba(245,158,11,0.42)",
+    badgeBg: "rgba(28,25,23,0.82)",
+  },
+];
+
 const chartRegistry = {};
 
 function loadCardPrefs() {
@@ -141,6 +172,21 @@ function positionTag(node) {
   return "CB";
 }
 
+function pickCardTheme(node, online, ovr) {
+  if (!online) {
+    return {
+      name: "offline",
+      grad: "linear-gradient(160deg,#334155 0%,#0f172a 100%)",
+      border: "#64748b",
+      glow: "rgba(15,23,42,0.45)",
+      badgeBg: "rgba(15,23,42,0.82)",
+    };
+  }
+  const seed = String(node.uuid || node.name || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+  if (ovr >= 88) return CARD_THEMES[0];
+  return CARD_THEMES[seed % CARD_THEMES.length];
+}
+
 function getAvatarUrl(node) {
   const custom = state.cardPrefs[node.uuid]?.avatar;
   const candidate = (custom && custom.trim()) || PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
@@ -149,10 +195,20 @@ function getAvatarUrl(node) {
 
 function shieldSilhouetteSvg() {
   return `
-    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.92;pointer-events:none;">
-      <circle cx="60" cy="40" r="17" fill="rgba(255,255,255,0.22)"/>
-      <path d="M26 112 C28 79, 41 64, 60 64 C79 64, 92 79, 94 112 Z" fill="rgba(255,255,255,0.18)"/>
-      <path d="M44 69 L60 85 L76 69 L82 112 L38 112 Z" fill="rgba(15,23,42,0.34)"/>
+    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.95;pointer-events:none;">
+      <circle cx="60" cy="42" r="18" fill="rgba(255,255,255,0.22)"/>
+      <path d="M24 118 C26 82, 40 65, 60 65 C80 65, 94 82, 96 118 Z" fill="rgba(255,255,255,0.18)"/>
+      <path d="M43 70 L60 88 L77 70 L84 118 L36 118 Z" fill="rgba(15,23,42,0.38)"/>
+    </svg>
+  `;
+}
+
+function shieldFrameSvg(borderColor) {
+  const path = "M50% 1.5%,96.5% 13.5%,92.5% 69%,50% 98.8%,7.5% 69%,3.5% 13.5%";
+  return `
+    <svg viewBox="0 0 260 320" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;">
+      <polygon points="130,4 251,42 241,221 130,316 19,221 9,42" fill="none" stroke="${esc(borderColor)}" stroke-width="5" opacity="0.92"/>
+      <polygon points="130,11 244,47 235,216 130,306 25,216 16,47" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>
     </svg>
   `;
 }
@@ -372,6 +428,7 @@ function renderSquad() {
     const pos = positionTag(n);
     const regionCode = extractRegionCode(n.region);
     const avatarUrl = getAvatarUrl(n);
+    const theme = pickCardTheme(n, online, ovr);
     const cpu = getCpuPct(live);
     const mem = getMemInfo(n, live);
     const disk = getDiskInfo(n, live);
@@ -392,6 +449,13 @@ function renderSquad() {
 
     const priceText = n.price ? `${esc(n.currency || "¥")}${n.price}/${fmtCycle(n.billing_cycle)}` : "未设价格";
     const pings = state.pingPreview[n.uuid] || [];
+    const avgPing = pings.length
+      ? (() => {
+          const valid = pings.map((p) => p.latest).filter((v) => v !== null && !Number.isNaN(v));
+          return valid.length ? `${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)}ms` : "--";
+        })()
+      : "--";
+
     const pingHtml = pings.length
       ? pings.map((p) => {
           const ms = p.latest !== null ? `${p.latest.toFixed(0)} ms` : "--";
@@ -418,48 +482,56 @@ function renderSquad() {
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
 
     const shieldMedia = avatarUrl
-      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;" onerror="this.remove()" />`
+      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;z-index:1;" onerror="this.remove()" />`
       : shieldSilhouetteSvg();
 
-    const tierBg = !online
-      ? "linear-gradient(160deg,#334155,#0f172a)"
-      : ovr >= 82
-        ? "linear-gradient(160deg,#fde68a 0%,#d97706 48%,#78350f 100%)"
-        : ovr >= 74
-          ? "linear-gradient(160deg,#93c5fd 0%,#2563eb 52%,#0f172a 100%)"
-          : "linear-gradient(160deg,#6ee7b7 0%,#059669 52%,#064e3b 100%)";
+    const memGb = Math.max(1, Math.round((Number(n.mem_total) || 0) / 1e9));
+    const diskGb = Math.max(1, Math.round((Number(n.disk_total) || 0) / 1e9));
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div style="display:grid;grid-template-columns:96px 1fr;gap:11px;align-items:center;">
-          <div style="position:relative;height:122px;background:${tierBg};clip-path:polygon(50% 0%,96% 13%,92% 68%,50% 100%,8% 68%,4% 13%);overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,0.35);">
+        <div style="position:relative;border-radius:16px;overflow:hidden;background:${theme.grad};box-shadow:0 14px 28px ${theme.glow};border:1px solid rgba(255,255,255,0.14);">
+          <div style="position:relative;height:268px;clip-path:polygon(50% 0%,97% 12%,93% 71%,50% 100%,7% 71%,3% 12%);overflow:hidden;background:rgba(2,6,23,0.35);">
             ${shieldMedia}
-            <div style="position:relative;z-index:2;padding:8px 8px 0;display:flex;justify-content:space-between;align-items:flex-start;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.75);">
-              <div style="line-height:1;">
-                <div style="font-size:18px;font-weight:900;">${ovr}</div>
-                <div style="font-size:9px;font-weight:800;letter-spacing:0.4px;">${pos}</div>
-              </div>
-              <span style="font-size:9px;font-weight:800;background:rgba(0,0,0,0.45);padding:2px 5px;border-radius:4px;">${esc(regionCode)}</span>
-            </div>
-            <div style="position:absolute;left:0;right:0;bottom:14px;z-index:2;text-align:center;color:#fff;font-size:10px;font-weight:900;text-shadow:0 1px 5px rgba(0,0,0,0.85);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${esc(n.name || "未命名")}
-            </div>
-          </div>
+            ${shieldFrameSvg(theme.border)}
+            <div style="position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(2,6,23,0.55) 0%,rgba(2,6,23,0.06) 36%,rgba(2,6,23,0.22) 62%,rgba(2,6,23,0.94) 100%);pointer-events:none;"></div>
 
-          <div style="min-width:0;display:flex;flex-direction:column;gap:6px;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
-              <div style="min-width:0;">
-                <div class="fut-name" style="font-size:15px;">${esc(n.name || "未命名")}</div>
-                <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
+            <div style="position:relative;z-index:4;padding:13px 16px 0;display:flex;justify-content:space-between;align-items:flex-start;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.85);">
+              <div style="line-height:1.02;">
+                <div style="font-size:28px;font-weight:900;letter-spacing:-0.6px;">${ovr}</div>
+                <div style="font-size:11px;font-weight:800;opacity:0.95;">${esc(regionCode)} · ${pos}</div>
               </div>
-              <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 7px;font-size:10px;flex-shrink:0;" title="填入外部图床直链或本地路径">卡面</button>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <span class="due-tag ${dueClass}" style="font-size:10px;padding:2px 6px;">${esc(dueText)}</span>
+                <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 8px;font-size:10px;background:rgba(15,23,42,0.72);color:#fff;border-color:rgba(255,255,255,0.28);" title="填入外部图床直链或本地路径">卡面</button>
+              </div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-              <span class="due-tag ${dueClass}">${esc(dueText)}</span>
-              <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
-              <span style="font-size:11px;color:var(--muted);">${priceText}</span>
+
+            <div style="position:absolute;left:10px;top:76px;z-index:4;display:flex;flex-direction:column;gap:4px;font-size:9px;font-weight:800;color:#f8fafc;">
+              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${n.cpu_cores || 0}C</span>
+              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${memGb}G</span>
+              <span style="background:${theme.badgeBg};padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.16);">${diskGb}G</span>
+            </div>
+
+            <div style="position:absolute;left:14px;right:14px;bottom:14px;z-index:4;color:#fff;">
+              <div style="text-align:center;font-size:13px;font-weight:900;letter-spacing:0.3px;text-shadow:0 2px 8px rgba(0,0,0,0.95);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px;">
+                ${esc(regionCode)} · ${esc(n.name || "未命名")}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center;background:rgba(2,6,23,0.76);border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:5px 4px;font-size:9px;line-height:1.15;">
+                <div><div style="opacity:0.7">CPU</div><b style="color:${barColor(cpu)}">${cpu.toFixed(0)}%</b></div>
+                <div><div style="opacity:0.7">内存</div><b style="color:${barColor(mem.pct)}">${mem.pct.toFixed(0)}%</b></div>
+                <div><div style="opacity:0.7">硬盘</div><b style="color:${barColor(disk.pct)}">${disk.pct.toFixed(0)}%</b></div>
+                <div><div style="opacity:0.7">流量</div><b>${traf.limit > 0 ? traf.pct.toFixed(0) + "%" : "∞"}</b></div>
+                <div><div style="opacity:0.7">在线</div><b style="color:${online ? "var(--ok)" : "var(--muted)"}">${online ? fmtUptime(live.uptime) : "离线"}</b></div>
+                <div><div style="opacity:0.7">延迟</div><b>${esc(avgPing)}</b></div>
+              </div>
             </div>
           </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted);">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fmtRegionLabel(n.region))} · ${esc(n.cpu_name || "未知")}</span>
+          <span style="flex-shrink:0;">${priceText}</span>
         </div>
 
         <div class="res-grid">
