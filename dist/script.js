@@ -52,7 +52,7 @@ function loadCardPrefs() {
   try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch { return {}; }
 }
 function saveCardPrefs() {
-  localStorage.setItem(PREF_KEY, JSON.stringify(state.cardPrefs));
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(state.cardPrefs)); } catch {}
 }
 
 function isAvatarUnlocked() {
@@ -95,6 +95,7 @@ async function ensureAvatarUnlocked() {
 
 const state = {
   nodes: [],
+  nodesError: "",
   liveMap: {},
   pingPreview: {},
   cardPrefs: loadCardPrefs(),
@@ -681,8 +682,12 @@ function extractThemeAvatarsPayload(publicJson) {
   const raw = settings[THEME_AVATAR_FIELD] ?? settings[THEME_SHORT]?.[THEME_AVATAR_FIELD] ?? null;
   if (raw === null || raw === undefined || raw === "") return {};
   if (typeof raw === "string") {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
   }
   return typeof raw === "object" && !Array.isArray(raw) ? raw : {};
 }
@@ -745,7 +750,7 @@ function applyTheme() {
   document.body.classList.toggle("light", isLight);
   const btn = document.getElementById("btn-theme");
   if (btn) btn.textContent = isLight ? "🌙 Dark" : "☀️ Lighting";
-  localStorage.setItem(THEME_KEY, state.theme);
+  try { localStorage.setItem(THEME_KEY, state.theme); } catch {}
   if (state.detail.uuid) renderDetailPage();
 }
 
@@ -867,10 +872,15 @@ function getTrafficInfo(node, live) {
 }
 
 async function fetchNodes() {
-  const res = await fetch(`${API_BASE}/api/nodes`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE}/api/nodes`, { cache: "no-store", credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
-  if (json.status !== "success") throw new Error(json.message || "获取节点列表失败");
-  return Array.isArray(json.data) ? json.data : [];
+  if (Array.isArray(json)) return json;
+  if (json?.status && json.status !== "success") throw new Error(json.message || "获取节点列表失败");
+  if (Array.isArray(json?.data)) return json.data;
+  if (Array.isArray(json?.data?.nodes)) return json.data.nodes;
+  if (Array.isArray(json?.nodes)) return json.nodes;
+  return [];
 }
 
 function setWsStatus(status, text) {
@@ -925,9 +935,10 @@ function connectWs() {
 }
 
 async function fetchPingRecords(uuid, hours = 1) {
-  const res = await fetch(`${API_BASE}/api/records/ping?uuid=${encodeURIComponent(uuid)}&hours=${hours}`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE}/api/records/ping?uuid=${encodeURIComponent(uuid)}&hours=${hours}`, { cache: "no-store", credentials: "include" });
+  if (!res.ok) return { tasks: [], records: [] };
   const json = await res.json();
-  if (json.status !== "success") return { tasks: [], records: [] };
+  if (json?.status && json.status !== "success") return { tasks: [], records: [] };
   return {
     tasks: Array.isArray(json.data?.tasks) ? json.data.tasks : [],
     records: Array.isArray(json.data?.records) ? json.data.records : [],
@@ -935,9 +946,10 @@ async function fetchPingRecords(uuid, hours = 1) {
 }
 
 async function fetchLoadRecords(uuid, hours = 4) {
-  const res = await fetch(`${API_BASE}/api/records/load?uuid=${encodeURIComponent(uuid)}&hours=${hours}`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE}/api/records/load?uuid=${encodeURIComponent(uuid)}&hours=${hours}`, { cache: "no-store", credentials: "include" });
+  if (!res.ok) return { records: [] };
   const json = await res.json();
-  if (json.status !== "success") return { records: [] };
+  if (json?.status && json.status !== "success") return { records: [] };
   return { records: Array.isArray(json.data?.records) ? json.data.records : [] };
 }
 
@@ -1159,7 +1171,14 @@ function renderSquad() {
   renderKpi(list);
   const grid = document.getElementById("squad-grid");
   if (!grid) return;
-  if (!list.length) { grid.innerHTML = `<div class="empty">没有匹配的球星节点</div>`; return; }
+
+  if (!list.length) {
+    const msg = state.nodesError
+      ? `节点加载失败：${esc(state.nodesError)}`
+      : "没有匹配的球星节点";
+    grid.innerHTML = `<div class="empty">${msg}</div>`;
+    return;
+  }
 
   const unlocked = isAvatarUnlocked();
 
@@ -2070,9 +2089,20 @@ function bindEvents() {
   });
 
   document.getElementById("btn-refresh")?.addEventListener("click", async () => {
-    await syncRemoteAvatars({ rerender: !state.detail.uuid });
+    try {
+      state.nodes = await fetchNodes();
+      state.nodesError = "";
+    } catch (e) {
+      state.nodesError = e.message || String(e);
+    }
+    await syncRemoteAvatars({ rerender: false });
+    renderTabs();
+    renderExpiryBanner();
     if (state.detail.uuid) await loadDetailRecords(state.detail.uuid, state.detail.hours);
-    else await refreshAllCardPings();
+    else {
+      renderSquad();
+      await refreshAllCardPings();
+    }
   });
 
   document.addEventListener("change", (e) => {
@@ -2140,5 +2170,29 @@ async function boot() {
 
   try {
     state.nodes = await fetchNodes();
+    state.nodesError = "";
   } catch (e) {
-    setWsStatus("off", 
+    state.nodes = [];
+    state.nodesError = e.message || String(e);
+    setWsStatus("off", `加载节点失败: ${state.nodesError}`);
+  }
+
+  try { await syncRemoteAvatars(); } catch {}
+  try { renderTabs(); } catch {}
+  try { renderExpiryBanner(); } catch {}
+  renderSquad();
+  try { syncRouteFromHash(); } catch {}
+  connectWs();
+  refreshAllCardPings();
+
+  clearInterval(state.syncTimer);
+  state.syncTimer = setInterval(() => {
+    if (!document.hidden) syncRemoteAvatars({ rerender: true });
+  }, THEME_SYNC_INTERVAL_MS);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot);
+} else {
+  boot();
+}
