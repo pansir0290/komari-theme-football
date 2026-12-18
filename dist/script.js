@@ -11,40 +11,29 @@ const REGION_NAMES = {
   FR: "法国", NL: "荷兰", CH: "瑞士", SE: "瑞典", FI: "芬兰", AU: "澳大利亚",
 };
 
-const SHIELD_PATH_D = "M140,6 C116,24,92,25,64,18 L12,48 L22,254 C48,314,94,342,140,355 C186,342,232,314,258,254 L268,48 L216,18 C188,25,164,24,140,6 Z";
+const SHIELD_D = "M140,8 C115,25,90,26,62,19 L14,48 L24,254 C50,312,94,340,140,353 C186,340,230,312,256,254 L266,48 L218,19 C190,26,165,25,140,8 Z";
+const SHIELD_INNER_D = "M140,18 C119,33,97,34,72,28 L25,55 L34,249 C58,301,98,327,140,340 C182,327,222,301,246,249 L255,55 L208,28 C183,34,161,33,140,18 Z";
 
 const CARD_SKINS = [
   {
     name: "gold",
-    bg: "linear-gradient(160deg,#fef08a 0%,#eab308 28%,#a16207 62%,#422006 100%)",
-    stripe: "repeating-linear-gradient(-32deg,rgba(255,255,255,0.12) 0px,rgba(255,255,255,0.12) 8px,transparent 8px,transparent 22px)",
-    stroke: "#fef9c3",
-    accent: "#fde047",
-    glow: "rgba(234,179,8,0.35)",
+    c1: "#fef08a", c2: "#eab308", c3: "#854d0e", c4: "#291504",
+    stroke: "#fef9c3", accent: "#fde047", glow: "rgba(234,179,8,0.34)",
   },
   {
     name: "silver",
-    bg: "linear-gradient(160deg,#f8fafc 0%,#cbd5e1 30%,#64748b 65%,#1e293b 100%)",
-    stripe: "repeating-linear-gradient(-32deg,rgba(255,255,255,0.16) 0px,rgba(255,255,255,0.16) 8px,transparent 8px,transparent 22px)",
-    stroke: "#ffffff",
-    accent: "#e2e8f0",
-    glow: "rgba(148,163,184,0.32)",
+    c1: "#f8fafc", c2: "#cbd5e1", c3: "#475569", c4: "#0f172a",
+    stroke: "#ffffff", accent: "#e2e8f0", glow: "rgba(148,163,184,0.30)",
   },
   {
     name: "crimson",
-    bg: "linear-gradient(160deg,#be123c 0%,#6d28d9 42%,#1e1b4b 78%,#090d16 100%)",
-    stripe: "repeating-linear-gradient(-32deg,rgba(251,113,133,0.16) 0px,rgba(251,113,133,0.16) 8px,transparent 8px,transparent 22px)",
-    stroke: "#fda4af",
-    accent: "#f43f5e",
-    glow: "rgba(190,18,60,0.38)",
+    c1: "#fb7185", c2: "#9d174d", c3: "#3b0764", c4: "#090d16",
+    stroke: "#fda4af", accent: "#f43f5e", glow: "rgba(190,18,60,0.36)",
   },
   {
     name: "obsidian",
-    bg: "linear-gradient(160deg,#334155 0%,#0f172a 52%,#020617 100%)",
-    stripe: "repeating-linear-gradient(-32deg,rgba(251,191,36,0.11) 0px,rgba(251,191,36,0.11) 8px,transparent 8px,transparent 24px)",
-    stroke: "#fbbf24",
-    accent: "#f59e0b",
-    glow: "rgba(15,23,42,0.48)",
+    c1: "#475569", c2: "#1e293b", c3: "#0f172a", c4: "#020617",
+    stroke: "#fbbf24", accent: "#f59e0b", glow: "rgba(15,23,42,0.45)",
   },
 ];
 
@@ -190,16 +179,6 @@ function getAvatarUrl(node) {
   const custom = state.cardPrefs[node.uuid]?.avatar;
   const candidate = (custom && custom.trim()) || PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
   return isSafeAvatarUrl(candidate) ? candidate : "";
-}
-
-function shieldSilhouetteSvg() {
-  return `
-    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.9;pointer-events:none;">
-      <circle cx="60" cy="45" r="18" fill="rgba(255,255,255,0.22)"/>
-      <path d="M24 122 C26 86, 40 68, 60 68 C80 68, 94 86, 96 122 Z" fill="rgba(255,255,255,0.18)"/>
-      <path d="M43 74 L60 92 L77 74 L84 122 L36 122 Z" fill="rgba(15,23,42,0.38)"/>
-    </svg>
-  `;
 }
 
 function isNodeOnline(uuid) { return Boolean(state.liveMap[uuid]); }
@@ -398,6 +377,12 @@ function filteredNodes() {
   return list;
 }
 
+function barColorHex(pct) {
+  if (pct >= 85) return "#ef4444";
+  if (pct >= 65) return "#f59e0b";
+  return "#22c55e";
+}
+
 function barColor(pct) {
   if (pct >= 85) return "var(--bad)";
   if (pct >= 65) return "var(--warn)";
@@ -426,7 +411,7 @@ function renderSquad() {
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
     const days = getRemainDays(n.expired_at);
-    const clipId = `fut-shield-clip-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    const uid = `fut-${idx}-${String(n.uuid || idx).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
     let dueClass = "";
     let dueText = "长期";
@@ -471,14 +456,21 @@ function renderSquad() {
     const trafBlocksOn = Math.round((traf.pct / 100) * 20);
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
 
-    const shieldMedia = avatarUrl
-      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 10%;z-index:1;" onerror="this.remove()" />`
-      : shieldSilhouetteSvg();
-
     const memGb = Math.max(1, Math.round((Number(n.mem_total) || 0) / 1e9));
     const diskGb = Math.max(1, Math.round((Number(n.disk_total) || 0) / 1e9));
     const archShort = esc((n.arch || "x64").slice(0, 6));
     const osShort = esc((n.os || "Linux").split(" ")[0].slice(0, 8));
+    const uptimeLabel = online ? fmtUptime(live.uptime) : "离线";
+    const trafLabel = traf.limit > 0 ? `${traf.pct.toFixed(0)}%` : "∞";
+
+    const avatarLayer = avatarUrl
+      ? `<image href="${esc(avatarUrl)}" x="14" y="14" width="252" height="332" preserveAspectRatio="xMidYMin slice" clip-path="url(#${uid}-clip)" />`
+      : `
+        <g clip-path="url(#${uid}-clip)" opacity="0.28">
+          <circle cx="140" cy="126" r="46" fill="#ffffff" />
+          <path d="M56,285 C62,212,96,178,140,178 C184,178,218,212,224,285 Z" fill="#ffffff" />
+        </g>
+      `;
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
@@ -490,48 +482,58 @@ function renderSquad() {
           </div>
         </div>
 
-        <div style="position:relative;padding:0 10px 2px;">
-          <div style="position:relative;width:100%;aspect-ratio:280 / 360;filter:drop-shadow(0 12px 22px ${skin.glow});">
-            <div style="position:absolute;inset:0;clip-path:url(#${esc(clipId)});background:${skin.bg};overflow:hidden;">
-              <div style="position:absolute;inset:0;background:${skin.stripe};z-index:1;pointer-events:none;"></div>
-              ${shieldMedia}
-              <div style="position:absolute;inset:0;z-index:2;background:radial-gradient(circle at 50% 34%,rgba(255,255,255,0.14) 0%,rgba(2,6,23,0.12) 48%,rgba(2,6,23,0.95) 92%);pointer-events:none;"></div>
+        <div style="position:relative;padding:0 8px 2px;">
+          <svg viewBox="0 0 280 360" style="width:100%;aspect-ratio:280 / 360;display:block;filter:drop-shadow(0 12px 20px ${skin.glow});">
+            <defs>
+              <clipPath id="${uid}-clip">
+                <path d="${SHIELD_D}" />
+              </clipPath>
+              <linearGradient id="${uid}-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${skin.c1}" />
+                <stop offset="35%" stop-color="${skin.c2}" />
+                <stop offset="72%" stop-color="${skin.c3}" />
+                <stop offset="100%" stop-color="${skin.c4}" />
+              </linearGradient>
+              <linearGradient id="${uid}-mask" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#020617" stop-opacity="0.58" />
+                <stop offset="36%" stop-color="#020617" stop-opacity="0.06" />
+                <stop offset="64%" stop-color="#020617" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#020617" stop-opacity="0.96" />
+              </linearGradient>
+            </defs>
 
-              <div style="position:relative;z-index:3;padding:34px 36px 0;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,0.95);">
-                <div style="font-size:30px;font-weight:900;line-height:0.92;letter-spacing:-0.8px;">${ovr}</div>
-                <div style="font-size:11px;font-weight:800;margin-top:2px;letter-spacing:0.4px;">${esc(regionCode)} · ${pos}</div>
-              </div>
+            <path d="${SHIELD_D}" fill="url(#${uid}-bg)" />
+            ${avatarLayer}
+            <path d="${SHIELD_D}" fill="url(#${uid}-mask)" />
+            <path d="${SHIELD_D}" fill="none" stroke="${skin.stroke}" stroke-width="5" />
+            <path d="${SHIELD_INNER_D}" fill="none" stroke="${skin.accent}" stroke-width="1.6" opacity="0.75" />
 
-              <div style="position:absolute;left:22px;right:22px;bottom:22px;z-index:3;color:#fff;">
-                <div style="text-align:center;font-size:13.5px;font-weight:900;letter-spacing:0.3px;text-shadow:0 2px 8px rgba(0,0,0,0.98);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;">
-                  ${esc(regionCode)} · ${esc(n.name || "未命名")}
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center;background:rgba(2,6,23,0.84);border:1px solid rgba(255,255,255,0.18);border-radius:7px;padding:4px 3px;font-size:8.5px;line-height:1.12;">
-                  <div><div style="opacity:0.75">CPU</div><b style="color:${barColor(cpu)}">${cpu.toFixed(0)}%</b></div>
-                  <div><div style="opacity:0.75">内存</div><b style="color:${barColor(mem.pct)}">${mem.pct.toFixed(0)}%</b></div>
-                  <div><div style="opacity:0.75">硬盘</div><b style="color:${barColor(disk.pct)}">${disk.pct.toFixed(0)}%</b></div>
-                  <div><div style="opacity:0.75">流量</div><b>${traf.limit > 0 ? traf.pct.toFixed(0) + "%" : "∞"}</b></div>
-                  <div><div style="opacity:0.75">在线</div><b style="color:${online ? "#4ade80" : "#94a3b8"}">${online ? fmtUptime(live.uptime) : "离线"}</b></div>
-                  <div><div style="opacity:0.75">延迟</div><b>${esc(avgPing)}</b></div>
-                </div>
-              </div>
-            </div>
+            <text x="48" y="88" fill="#ffffff" font-size="36" font-weight="900" style="text-shadow:0 2px 6px rgba(0,0,0,0.9)">${ovr}</text>
+            <text x="48" y="106" fill="#f8fafc" font-size="13" font-weight="800" opacity="0.95">${esc(regionCode)} · ${pos}</text>
 
-            <svg viewBox="0 0 280 360" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;">
-              <defs>
-                <clipPath id="${esc(clipId)}" clipPathUnits="userSpaceOnUse">
-                  <path d="${SHIELD_PATH_D}"/>
-                </clipPath>
-              </defs>
-              <path d="${SHIELD_PATH_D}" fill="none" stroke="${esc(skin.stroke)}" stroke-width="5"/>
-              <path d="${SHIELD_PATH_D}" fill="none" stroke="${esc(skin.accent)}" stroke-width="1.8" opacity="0.72" transform="translate(140,180) scale(0.955) translate(-140,-180)"/>
-            </svg>
+            <text x="140" y="264" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900">${esc(regionCode)} · ${esc(String(n.name || "未命名").slice(0, 16))}</text>
 
-            <div style="position:absolute;left:-4px;top:36%;z-index:5;display:flex;flex-direction:column;gap:4px;font-size:9px;font-weight:800;color:#f8fafc;">
-              <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${n.cpu_cores || 0}C</span>
-              <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${memGb}G</span>
-              <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${diskGb}G</span>
-            </div>
+            <g transform="translate(36, 276)">
+              <rect x="0" y="0" width="208" height="40" rx="8" fill="rgba(2,6,23,0.84)" stroke="rgba(255,255,255,0.18)" />
+              <text x="17" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">CPU</text>
+              <text x="17" y="30" text-anchor="middle" fill="${barColorHex(cpu)}" font-size="10.5" font-weight="900">${cpu.toFixed(0)}%</text>
+              <text x="52" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">内存</text>
+              <text x="52" y="30" text-anchor="middle" fill="${barColorHex(mem.pct)}" font-size="10.5" font-weight="900">${mem.pct.toFixed(0)}%</text>
+              <text x="87" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">硬盘</text>
+              <text x="87" y="30" text-anchor="middle" fill="${barColorHex(disk.pct)}" font-size="10.5" font-weight="900">${disk.pct.toFixed(0)}%</text>
+              <text x="122" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">流量</text>
+              <text x="122" y="30" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="900">${esc(trafLabel)}</text>
+              <text x="157" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">在线</text>
+              <text x="157" y="30" text-anchor="middle" fill="${online ? "#4ade80" : "#94a3b8"}" font-size="10" font-weight="900">${esc(uptimeLabel)}</text>
+              <text x="191" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">延迟</text>
+              <text x="191" y="30" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="900">${esc(avgPing)}</text>
+            </g>
+          </svg>
+
+          <div style="position:absolute;left:-2px;top:37%;z-index:5;display:flex;flex-direction:column;gap:4px;font-size:9px;font-weight:800;color:#f8fafc;">
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${n.cpu_cores || 0}C</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${memGb}G</span>
+            <span style="background:rgba(9,13,22,0.92);border:1px solid ${skin.accent};padding:2px 6px;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,0.5);">${diskGb}G</span>
           </div>
 
           <div style="display:flex;justify-content:center;gap:6px;margin-top:4px;font-size:10px;font-weight:700;">
