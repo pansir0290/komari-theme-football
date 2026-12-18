@@ -1,18 +1,10 @@
 const API_BASE = "";
 const THEME_KEY = "komari_nba_theme_v1";
 const PREF_KEY = "komari_nba_card_prefs_v1";
-const PAT_KEY = "komari_gh_avatar_pat_v1";
+const THEME_SHORT = "komari-theme-football";
+const THEME_AVATAR_FIELD = "avatars_json";
+const THEME_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
-
-const GH_AVATAR_CONFIG = {
-  owner: "pansir0290",
-  repo: "komari-theme-football",
-  branch: "main",
-  path: "avatars.json",
-  rawUrl: "https://raw.githubusercontent.com/pansir0290/komari-theme-football/main/avatars.json",
-  fallbackPat: "",
-  syncIntervalMs: 5 * 60 * 1000,
-};
 
 const PLAYER_AVATARS = {};
 
@@ -207,27 +199,6 @@ function isSafeAvatarUrl(raw) {
   return false;
 }
 
-function decodeBase64Utf8(b64) {
-  const clean = String(b64 || "").replace(/\n/g, "");
-  if (!clean) return "{}";
-  const bin = atob(clean);
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function encodeUtf8Base64(text) {
-  const bytes = new TextEncoder().encode(text);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
-}
-
-function getGithubPat() {
-  const saved = (localStorage.getItem(PAT_KEY) || "").trim();
-  if (saved) return saved;
-  return (GH_AVATAR_CONFIG.fallbackPat || "").trim();
-}
-
 function prefsSignature(prefs) {
   return JSON.stringify(
     Object.keys(prefs || {})
@@ -236,25 +207,60 @@ function prefsSignature(prefs) {
   );
 }
 
+function buildAvatarMapFromPrefs(prefs) {
+  const map = {};
+  for (const [uuid, val] of Object.entries(prefs || {})) {
+    const url = typeof val === "string" ? val.trim() : String(val?.avatar || "").trim();
+    if (url && isSafeAvatarUrl(url)) map[uuid] = url;
+  }
+  return map;
+}
+
+function extractThemeAvatarsPayload(publicJson) {
+  const settings = publicJson?.data?.theme_settings ?? publicJson?.theme_settings;
+  if (!settings || typeof settings !== "object") return null;
+
+  const raw =
+    settings[THEME_AVATAR_FIELD] ??
+    settings[THEME_SHORT]?.[THEME_AVATAR_FIELD] ??
+    null;
+  if (raw === null || raw === undefined || raw === "") return {};
+
+  if (typeof raw === "string") {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  }
+  return typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
 async function syncRemoteAvatars({ rerender = false } = {}) {
   try {
-    const sep = GH_AVATAR_CONFIG.rawUrl.includes("?") ? "&" : "?";
-    const res = await fetch(`${GH_AVATAR_CONFIG.rawUrl}${sep}t=${Date.now()}`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/public?t=${Date.now()}`, {
+      cache: "no-store",
+      credentials: "include",
+    });
     if (!res.ok) return false;
-    const data = await res.json();
-    if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+    const json = await res.json();
+    const data = extractThemeAvatarsPayload(json);
+    if (!data) return false;
 
     const before = prefsSignature(state.cardPrefs);
+    const nextPrefs = { ...state.cardPrefs };
     for (const [uuid, val] of Object.entries(data)) {
       const url = typeof val === "string" ? val.trim() : String(val?.avatar || "").trim();
       if (!url) {
-        if (state.cardPrefs[uuid]) delete state.cardPrefs[uuid].avatar;
+        if (nextPrefs[uuid]) {
+          const copy = { ...nextPrefs[uuid] };
+          delete copy.avatar;
+          nextPrefs[uuid] = copy;
+        }
         continue;
       }
       if (isSafeAvatarUrl(url)) {
-        state.cardPrefs[uuid] = { ...(state.cardPrefs[uuid] || {}), avatar: url };
+        nextPrefs[uuid] = { ...(nextPrefs[uuid] || {}), avatar: url };
       }
     }
+    state.cardPrefs = nextPrefs;
     saveCardPrefs();
     const changed = before !== prefsSignature(state.cardPrefs);
     if (rerender && changed) renderSquad();
@@ -264,58 +270,26 @@ async function syncRemoteAvatars({ rerender = false } = {}) {
   }
 }
 
-async function commitAvatarToGithub(uuid, avatarUrl, retry = true) {
-  const token = getGithubPat();
-  if (!token) throw new Error("");
+async function commitAvatarsToKomariTheme() {
+  const map = buildAvatarMapFromPrefs(state.cardPrefs);
+  const endpoint = `${API_BASE}/api/admin/theme/settings?theme=${encodeURIComponent(THEME_SHORT)}`;
+  const body = JSON.stringify({
+    [THEME_AVATAR_FIELD]: JSON.stringify(map, null, 2),
+  });
 
-  const apiUrl = `https://api.github.com/repos/${GH_AVATAR_CONFIG.owner}/${GH_AVATAR_CONFIG.repo}/contents/${GH_AVATAR_CONFIG.path}`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body,
+  });
 
-  const sendOnce = async () => {
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    };
-
-    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(GH_AVATAR_CONFIG.branch)}`, {
-      headers,
-      cache: "no-store",
-    });
-    if (getRes.status === 401 || getRes.status === 403) {
-      localStorage.removeItem(PAT_KEY);
-      throw new Error(`PAT 失效或无权限 (HTTP ${getRes.status})`);
-    }
-    if (!getRes.ok) throw new Error(`读取 avatars.json 失败 (HTTP ${getRes.status})`);
-
-    const fileJson = await getRes.json();
-    let map = {};
-    try {
-      map = JSON.parse(decodeBase64Utf8(fileJson.content) || "{}");
-    } catch {
-      map = {};
-    }
-    if (!map || typeof map !== "object" || Array.isArray(map)) map = {};
-
-    if (avatarUrl) map[uuid] = avatarUrl;
-    else delete map[uuid];
-
-    return fetch(apiUrl, {
-      method: "PUT",
-      headers,
-      body: JSON.stringify({
-        message: `chore(avatars): update ${uuid.slice(0, 8)}`,
-        content: encodeUtf8Base64(JSON.stringify(map, null, 2) + "\n"),
-        sha: fileJson.sha,
-        branch: GH_AVATAR_CONFIG.branch,
-      }),
-    });
-  };
-
-  let putRes = await sendOnce();
-  if (putRes.status === 409 && retry) putRes = await sendOnce();
-  if (!putRes.ok) {
-    const txt = await putRes.text().catch(() => "");
-    throw new Error(txt || `提交失败 (HTTP ${putRes.status})`);
+  if (res.status === 401 || res.status === 403) {
+    throw new Error("未登录 Komari 后台会话（已仅在当前浏览器预览）");
+  }
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(txt || `保存失败 (HTTP ${res.status})`);
   }
 }
 
@@ -719,7 +693,7 @@ function renderSquad() {
           <span class="due-tag ${dueClass}" style="font-size:10px;font-weight:800;padding:1.5px 6px;">${esc(dueText)}</span>
           <div style="display:flex;gap:4px;align-items:center;">
             <span style="font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:${online ? "#065f46" : "#334155"};color:#ecfdf5;">${online ? "首发" : "替补"}</span>
-            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="保存后自动同步到 GitHub avatars.json">球星照</button>
+            <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:1.5px 6px;font-size:9.5px;background:#0f172a;color:#f8fafc;border-color:#475569;" title="登录后保存并同步到 Komari 主题设置">球星照</button>
           </div>
         </div>
 
@@ -840,7 +814,7 @@ async function promptNodeAvatar(uuid) {
   if (!node) return;
   const current = state.cardPrefs[uuid]?.avatar || "";
   const input = window.prompt(
-    `为「${node.name}」填入球星照直链（https://... 或 assets/...；保存后自动提交到 GitHub avatars.json）：`,
+    `为「${node.name}」填入球星照直链（https://... 或 assets/...；登录后保存将同步到 Komari 主题设置）：`,
     current
   );
   if (input === null) return;
@@ -854,11 +828,11 @@ async function promptNodeAvatar(uuid) {
   renderSquad();
 
   try {
-    await commitAvatarToGithub(uuid, trimmed);
-    setWsStatus("on", `已同步 ${node.name} 球星照到 GitHub`);
+    await commitAvatarsToKomariTheme();
+    setWsStatus("on", `已同步 ${node.name} 球星照到 Komari 主题设置`);
   } catch (err) {
-    setWsStatus("off", `GitHub 同步失败: ${err.message || err}`);
-    window.alert(`本地已预览，但 GitHub 同步失败：${err.message || err}`);
+    setWsStatus("off", `主题设置同步失败: ${err.message || err}`);
+    window.alert(`本地已预览，但后台同步失败：${err.message || err}`);
   }
 }
 
@@ -869,10 +843,10 @@ function ensureAvatarBackupButton() {
   btn.className = "btn";
   btn.id = "btn-avatar-io";
   btn.textContent = "卡面备份";
-  btn.onclick = () => {
-    const exported = JSON.stringify(state.cardPrefs, null, 2);
+  btn.onclick = async () => {
+    const exported = JSON.stringify(buildAvatarMapFromPrefs(state.cardPrefs), null, 2);
     const next = window.prompt(
-      "跨设备同步卡面 JSON（电脑复制，手机粘贴导入覆盖）：",
+      "跨设备同步卡面 JSON（复制后可贴入 Komari 后台主题设置，或粘贴导入覆盖）：",
       exported
     );
     if (next === null) return;
@@ -882,11 +856,17 @@ function ensureAvatarBackupButton() {
       const cleaned = {};
       for (const [k, v] of Object.entries(parsed)) {
         const url = typeof v === "string" ? v.trim() : String(v?.avatar || "").trim();
-        if (isSafeAvatarUrl(url)) cleaned[k] = { avatar: url };
+        if (isSafeAvatarUrl(url)) cleaned[k] = { ...(state.cardPrefs[k] || {}), avatar: url };
       }
       state.cardPrefs = cleaned;
       saveCardPrefs();
       renderSquad();
+      try {
+        await commitAvatarsToKomariTheme();
+        setWsStatus("on", "已同步卡面备份到 Komari 主题设置");
+      } catch (err) {
+        window.alert(`本地已导入，但后台同步失败：${err.message || err}`);
+      }
     } catch {
       window.alert("JSON 格式不正确，未导入。");
     }
@@ -979,7 +959,7 @@ async function boot() {
   clearInterval(state.syncTimer);
   state.syncTimer = setInterval(() => {
     if (!document.hidden) syncRemoteAvatars({ rerender: true });
-  }, GH_AVATAR_CONFIG.syncIntervalMs);
+  }, THEME_SYNC_INTERVAL_MS);
 }
 
 if (document.readyState === "loading") {
