@@ -187,7 +187,6 @@ function injectStyles() {
       display: none !important;
     }
 
-    /* 隐藏残留的重复筛选栏 / 多余工具栏（只保留 #status-filters 或 #nba-unified-toolbar） */
     #region-tabs,
     #nba-legacy-toolbar,
     .nba-hidden-dup { display: none !important; }
@@ -195,7 +194,6 @@ function injectStyles() {
     #nba-unified-toolbar ~ #nba-unified-toolbar,
     #status-filters ~ #nba-unified-toolbar { display: none !important; }
 
-    /* KPI 一行四列（严格：首发阵容 / 实时上行 / 实时下行 / 累计流量） */
     #kpi-grid {
       display: grid !important;
       grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -595,6 +593,16 @@ function injectStyles() {
     }
     .dp-ping-table th { color: var(--nba-muted); font-weight: 700; }
 
+    @media (min-width: 769px) {
+      #status-filters, #nba-unified-toolbar {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+      }
+      #search-input, #nba-search-input, #btn-refresh { display: inline-flex !important; }
+      #nba-region-select, #sort-select { flex: 0 0 auto !important; height: auto !important; }
+    }
     @media (max-width: 1279px) and (min-width: 769px) {
       #squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
       #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -604,7 +612,23 @@ function injectStyles() {
       .dp-main, .dp-side { height: auto; }
     }
     @media (max-width: 768px) {
-      #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+      #kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+      #kpi-grid .kpi:nth-child(1) { order: 1; }
+      #kpi-grid .kpi:nth-child(4) { order: 2; }
+      #kpi-grid .kpi:nth-child(2) { order: 3; }
+      #kpi-grid .kpi:nth-child(3) { order: 4; }
+      #search-input, #nba-search-input, #btn-refresh { display: none !important; }
+      .toolbar-right {
+        display: flex !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        width: 100% !important;
+      }
+      #nba-region-select, #sort-select {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        height: 36px !important;
+      }
       #squad-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
       .nba-hero-row { grid-template-columns: minmax(168px, 1.55fr) minmax(100px, 1fr); }
       .nba-shield-box svg { height: 206px !important; }
@@ -982,7 +1006,6 @@ function renderExpiryBanner() {
   }
 }
 
-/* 复用 HTML 的 #status-filters；仅在没有时兜底创建；并清理重复残留栏 */
 function cleanDuplicateFilterBars() {
   const homeView = document.getElementById("home-view") || document.body;
   const primaryBar = document.getElementById("status-filters") || document.getElementById("nba-unified-toolbar");
@@ -1087,7 +1110,6 @@ function renderKpi(list) {
   }
   const el = document.getElementById("kpi-grid");
   if (!el) return;
-  // 严格按：首发阵容 / 实时上行 / 实时下行 / 累计流量
   el.innerHTML = `
     <div class="kpi"><div class="label">首发阵容</div><div class="val" style="color:#10b981">${onlineCount}/${list.length}</div></div>
     <div class="kpi"><div class="label">实时上行</div><div class="val">${fmtSpeed(totalUp)}</div></div>
