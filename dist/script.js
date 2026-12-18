@@ -1,8 +1,9 @@
 const API_BASE = "";
 const THEME_KEY = "komari_football_theme_v1";
+const PREF_KEY = "komari_football_card_prefs_v1";
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
-// 自定义球员立绘映射：可填 "assets/players/jp.png" 或完整图片链接；留空则显示球衣图标
+// 默认球员立绘映射：支持 "assets/players/jp.png" 或外链；留空则使用内置盾牌球星剪影
 const PLAYER_AVATARS = {
   // "节点uuid": "assets/players/messi.png",
   // "Nobrandjp": "assets/players/jp.png",
@@ -16,10 +17,18 @@ const REGION_NAMES = {
 
 const chartRegistry = {};
 
+function loadCardPrefs() {
+  try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch { return {}; }
+}
+function saveCardPrefs() {
+  localStorage.setItem(PREF_KEY, JSON.stringify(state.cardPrefs));
+}
+
 const state = {
   nodes: [],
   liveMap: {},
   pingPreview: {},
+  cardPrefs: loadCardPrefs(),
   region: "ALL",
   status: "all",
   search: "",
@@ -129,14 +138,16 @@ function positionTag(node) {
 }
 
 function getAvatarUrl(node) {
-  return PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
+  const custom = state.cardPrefs[node.uuid]?.avatar;
+  return (custom && custom.trim()) || PLAYER_AVATARS[node.uuid] || PLAYER_AVATARS[node.name] || "";
 }
 
-function jerseySvg() {
+function shieldSilhouetteSvg() {
   return `
-    <svg class="fut-jersey" viewBox="0 0 120 120" fill="none">
-      <path d="M36 18 L48 12 L60 20 L72 12 L84 18 L106 34 L94 54 L84 46 L84 106 L36 106 L36 46 L26 54 L14 34 Z"
-            fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.85)" stroke-width="5" stroke-linejoin="round"/>
+    <svg viewBox="0 0 120 130" fill="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.92;pointer-events:none;">
+      <circle cx="60" cy="40" r="17" fill="rgba(255,255,255,0.22)"/>
+      <path d="M26 112 C28 79, 41 64, 60 64 C79 64, 92 79, 94 112 Z" fill="rgba(255,255,255,0.18)"/>
+      <path d="M44 69 L60 85 L76 69 L82 112 L38 112 Z" fill="rgba(15,23,42,0.34)"/>
     </svg>
   `;
 }
@@ -361,6 +372,7 @@ function renderSquad() {
     const online = Boolean(live);
     const ovr = calcOvr(n, live);
     const pos = positionTag(n);
+    const regionCode = extractRegionCode(n.region);
     const avatarUrl = getAvatarUrl(n);
     const cpu = getCpuPct(live);
     const mem = getMemInfo(n, live);
@@ -406,28 +418,50 @@ function renderSquad() {
 
     const trafBlocksOn = Math.round((traf.pct / 100) * 20);
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
-    const portraitHtml = avatarUrl
-      ? `<img class="fut-portrait" src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" onerror="this.remove()" />`
-      : "";
+
+    // 左侧独立 FUT 盾牌卡面（真正有收腰/收尖轮廓，且能承载立绘）
+    const shieldMedia = avatarUrl
+      ? `<img src="${esc(avatarUrl)}" alt="${esc(n.name || "球员")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;" onerror="this.remove()" />`
+      : shieldSilhouetteSvg();
+
+    const tierBg = !online
+      ? "linear-gradient(160deg,#334155,#0f172a)"
+      : ovr >= 82
+        ? "linear-gradient(160deg,#fde68a 0%,#d97706 48%,#78350f 100%)"
+        : ovr >= 74
+          ? "linear-gradient(160deg,#93c5fd 0%,#2563eb 52%,#0f172a 100%)"
+          : "linear-gradient(160deg,#6ee7b7 0%,#059669 52%,#064e3b 100%)";
 
     return `
       <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
-        <div class="fut-banner ${cardTierClass(ovr, online)}">
-          ${portraitHtml}
-          <div class="fut-left">
-            <div class="fut-ovr-box">
-              <div class="fut-ovr">${ovr}</div>
-              <div class="fut-pos">${pos}</div>
+        <div style="display:grid;grid-template-columns:96px 1fr;gap:11px;align-items:center;">
+          <div style="position:relative;height:122px;background:${tierBg};clip-path:polygon(50% 0%,96% 13%,92% 68%,50% 100%,8% 68%,4% 13%);overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,0.35);">
+            ${shieldMedia}
+            <div style="position:relative;z-index:2;padding:8px 8px 0;display:flex;justify-content:space-between;align-items:flex-start;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.75);">
+              <div style="line-height:1;">
+                <div style="font-size:18px;font-weight:900;">${ovr}</div>
+                <div style="font-size:9px;font-weight:800;letter-spacing:0.4px;">${pos}</div>
+              </div>
+              <span style="font-size:9px;font-weight:800;background:rgba(0,0,0,0.45);padding:2px 5px;border-radius:4px;">${esc(regionCode)}</span>
             </div>
-            ${avatarUrl ? "" : jerseySvg()}
-            <div class="fut-identity">
-              <div class="fut-name">${esc(n.name || "未命名")}</div>
-              <div class="fut-sub">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
+            <div style="position:absolute;left:0;right:0;bottom:14px;z-index:2;text-align:center;color:#fff;font-size:10px;font-weight:900;text-shadow:0 1px 5px rgba(0,0,0,0.85);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${esc(n.name || "未命名")}
             </div>
           </div>
-          <div class="nc-badges">
-            <span class="due-tag ${dueClass}">${esc(dueText)}</span>
-            <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
+
+          <div style="min-width:0;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+              <div style="min-width:0;">
+                <div class="fut-name" style="font-size:15px;">${esc(n.name || "未命名")}</div>
+                <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fmtRegionLabel(n.region))} · ${n.cpu_cores || 0}C · ${esc(n.cpu_name || "未知")}</div>
+              </div>
+              <button class="btn" data-edit-avatar="${esc(n.uuid)}" style="padding:3px 7px;font-size:10px;flex-shrink:0;" title="设置该节点球员立绘">卡面</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+              <span class="due-tag ${dueClass}">${esc(dueText)}</span>
+              <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
+              <span style="font-size:11px;color:var(--muted);">${priceText}</span>
+            </div>
           </div>
         </div>
 
@@ -475,6 +509,20 @@ function renderSquad() {
       </article>
     `;
   }).join("");
+}
+
+function promptNodeAvatar(uuid) {
+  const node = state.nodes.find((n) => n.uuid === uuid);
+  if (!node) return;
+  const current = state.cardPrefs[uuid]?.avatar || "";
+  const input = window.prompt(
+    `为「${node.name}」设置球员卡面图片（支持本地 assets/players/xxx.png 或外链，留空恢复默认盾牌剪影）：`,
+    current
+  );
+  if (input === null) return;
+  state.cardPrefs[uuid] = { ...(state.cardPrefs[uuid] || {}), avatar: input.trim() };
+  saveCardPrefs();
+  renderSquad();
 }
 
 function toEpoch(ts) {
@@ -863,6 +911,12 @@ function bindEvents() {
   document.getElementById("search-input").oninput = (e) => { state.search = e.target.value; renderSquad(); };
   document.getElementById("sort-select").onchange = (e) => { state.sort = e.target.value; renderSquad(); };
   document.getElementById("squad-grid").onclick = (e) => {
+    const editBtn = e.target.closest("[data-edit-avatar]");
+    if (editBtn) {
+      e.stopPropagation();
+      promptNodeAvatar(editBtn.dataset.editAvatar);
+      return;
+    }
     const card = e.target.closest("[data-uuid]");
     if (card) navigateToDetail(card.dataset.uuid, true);
   };
