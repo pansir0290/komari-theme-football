@@ -1,14 +1,22 @@
-const API_BASE = ""; // 同源留空；本地调试填 "https://你的komari域名"
+const API_BASE = "";
+const THEME_KEY = "komari_football_theme_v1";
 const COLORS = ["#22c55e", "#f59e0b", "#38bdf8", "#a855f7", "#ef4444"];
 
+const REGION_NAMES = {
+  HK: "香港", JP: "日本", SG: "新加坡", TW: "台湾", KR: "韩国", CN: "中国",
+  US: "美国", CA: "加拿大", BR: "巴西", DE: "德国", GB: "英国", UK: "英国",
+  FR: "法国", NL: "荷兰", CH: "瑞士", SE: "瑞典", FI: "芬兰", AU: "澳大利亚",
+};
+
 const state = {
-  nodes: [],          // 静态节点列表 /api/nodes
-  liveMap: {},        // 实时状态 Map { uuid: record } 来自 WS /api/clients
-  pingPreview: {},    // 首页卡片三网 Ping 缓存 { uuid: { tasks: [...] } }
+  nodes: [],
+  liveMap: {},
+  pingPreview: {},
   region: "ALL",
   status: "all",
   search: "",
-  sort: "online",
+  sort: "due",
+  theme: localStorage.getItem(THEME_KEY) || "dark",
   ws: null,
   wsTimer: null,
   detail: {
@@ -24,6 +32,14 @@ function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
+}
+
+function applyTheme() {
+  const isLight = state.theme === "light";
+  document.body.classList.toggle("light", isLight);
+  const btn = document.getElementById("btn-theme");
+  if (btn) btn.textContent = isLight ? "🌙 Dark" : "☀️ Lighting";
+  localStorage.setItem(THEME_KEY, state.theme);
 }
 
 function fmtBytes(bytes) {
@@ -50,7 +66,7 @@ function fmtUptime(sec) {
   return `${m}分钟`;
 }
 
-function fmtRemainDays(expiredAt) {
+function getRemainDays(expiredAt) {
   if (!expiredAt) return null;
   const t = Date.parse(expiredAt);
   if (Number.isNaN(t)) return null;
@@ -66,12 +82,54 @@ function fmtCycle(days) {
   return d ? `${d}天` : "周期";
 }
 
-function regionBucket(region = "") {
-  const r = String(region).toUpperCase();
-  if (/(JP|HK|SG|TW|KR|CN|MY|IN|TH|VN|ASIA|日本|香港|新加坡|台湾|韩国|中国)/.test(r)) return "亚洲节点";
-  if (/(US|CA|BR|MX|AR|NA|SA|AMER|美国|加拿大|巴西)/.test(r)) return "美洲节点";
-  if (/(DE|GB|UK|FR|NL|IT|ES|SE|FI|CH|EU|德国|英国|法国|荷兰|瑞士)/.test(r)) return "欧洲节点";
-  return "其他赛区";
+/* 兼容国旗 Emoji / 国家名 / 二字区号 */
+function extractRegionCode(region = "") {
+  const raw = String(region).trim();
+  const upper = raw.toUpperCase();
+  const flagMap = {
+    "🇭🇰": "HK", "🇯🇵": "JP", "🇸🇬": "SG", "🇹🇼": "TW", "🇰🇷": "KR", "🇨🇳": "CN",
+    "🇺🇸": "US", "🇨🇦": "CA", "🇧🇷": "BR", "🇩🇪": "DE", "🇬🇧": "GB", "🇫🇷": "FR",
+    "🇳🇱": "NL", "🇨🇭": "CH", "🇸🇪": "SE", "🇫🇮": "FI", "🇦🇺": "AU",
+  };
+  for (const [emoji, code] of Object.entries(flagMap)) {
+    if (raw.includes(emoji)) return code;
+  }
+  const m = upper.match(/\b(HK|JP|SG|TW|KR|CN|US|CA|BR|DE|GB|UK|FR|NL|CH|SE|FI|AU)\b/);
+  if (m) return m[1] === "UK" ? "GB" : m[1];
+  for (const [code, zh] of Object.entries(REGION_NAMES)) {
+    if (raw.includes(zh)) return code;
+  }
+  return upper || "OTHER";
+}
+
+function fmtRegionLabel(region = "") {
+  const code = extractRegionCode(region);
+  const zh = REGION_NAMES[code];
+  return zh ? `${code} · ${zh}` : code;
+}
+
+function calcOvr(node, live) {
+  const cores = Number(node.cpu_cores) || 1;
+  const memGb = (Number(node.mem_total) || 0) / 1e9;
+  const onlineBonus = live ? 6 : -10;
+  return Math.max(45, Math.min(99, Math.round(64 + Math.min(18, cores * 2.2) + Math.min(13, memGb * 1.1) + onlineBonus)));
+}
+
+function positionTag(node) {
+  const cores = Number(node.cpu_cores) || 1;
+  const memGb = (Number(node.mem_total) || 0) / 1e9;
+  if (memGb >= 8 || cores >= 8) return "ST 前锋";
+  if (memGb >= 2 || cores >= 2) return "CM 中场";
+  return "CB 后卫";
+}
+
+function miniJerseySvg() {
+  return `
+    <svg class="jersey-mini" viewBox="0 0 120 120" fill="none">
+      <path d="M36 18 L48 12 L60 20 L72 12 L84 18 L106 34 L94 54 L84 46 L84 106 L36 106 L36 46 L26 54 L14 34 Z"
+            fill="rgba(245,158,11,0.22)" stroke="#f59e0b" stroke-width="6" stroke-linejoin="round"/>
+    </svg>
+  `;
 }
 
 function isNodeOnline(uuid) {
@@ -85,15 +143,13 @@ function getCpuPct(live) {
 function getMemInfo(node, live) {
   const used = Number(live?.ram?.used ?? 0);
   const total = Number(live?.ram?.total ?? node.mem_total ?? 0);
-  const pct = total > 0 ? (used / total) * 100 : 0;
-  return { used, total, pct };
+  return { used, total, pct: total > 0 ? (used / total) * 100 : 0 };
 }
 
 function getDiskInfo(node, live) {
   const used = Number(live?.disk?.used ?? 0);
   const total = Number(live?.disk?.total ?? node.disk_total ?? 0);
-  const pct = total > 0 ? (used / total) * 100 : 0;
-  return { used, total, pct };
+  return { used, total, pct: total > 0 ? (used / total) * 100 : 0 };
 }
 
 function getTrafficInfo(node, live) {
@@ -101,11 +157,9 @@ function getTrafficInfo(node, live) {
   const down = Number(live?.network?.totalDown ?? 0);
   const used = up + down;
   const limit = Number(node.traffic_limit ?? 0);
-  const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
-  return { up, down, used, limit, pct };
+  return { up, down, used, limit, pct: limit > 0 ? Math.min(100, (used / limit) * 100) : 0 };
 }
 
-/* 拉取静态节点 */
 async function fetchNodes() {
   const res = await fetch(`${API_BASE}/api/nodes`, { cache: "no-store" });
   const json = await res.json();
@@ -113,7 +167,6 @@ async function fetchNodes() {
   return Array.isArray(json.data) ? json.data : [];
 }
 
-/* WebSocket 实时状态（Komari 原生 /api/clients） */
 function setWsStatus(status, text) {
   const dot = document.getElementById("ws-dot");
   const sub = document.getElementById("sync-status");
@@ -127,12 +180,9 @@ function connectWs() {
   }
   const baseUrl = API_BASE ? new URL(API_BASE) : window.location;
   const proto = baseUrl.protocol === "https:" ? "wss:" : "ws:";
-  const wsUrl = `${proto}//${baseUrl.host}/api/clients`;
-
   try {
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(`${proto}//${baseUrl.host}/api/clients`);
     state.ws = ws;
-
     ws.onopen = () => {
       setWsStatus("on", `实时连接中 · ${state.nodes.length} 台节点`);
       ws.send("get");
@@ -141,7 +191,6 @@ function connectWs() {
         if (ws.readyState === WebSocket.OPEN) ws.send("get");
       }, 2000);
     };
-
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
@@ -153,13 +202,14 @@ function connectWs() {
             if (data.data[id]) nextMap[id] = data.data[id];
           }
           state.liveMap = nextMap;
-          renderTabs();
+          renderExpiryBanner();
+          renderKpi(filteredNodes());
           renderSquad();
+          if (state.detail.uuid) updateDetailHeader();
           setWsStatus("on", `在线 ${onlineIds.length}/${state.nodes.length} · ${new Date().toLocaleTimeString()}`);
         }
       } catch {}
     };
-
     ws.onerror = () => setWsStatus("off", "实时连接异常，稍后重连...");
     ws.onclose = () => {
       clearInterval(state.wsTimer);
@@ -171,7 +221,6 @@ function connectWs() {
   }
 }
 
-/* 拉取单个节点的历史 Ping（用于卡片三网预览 & 详情页） */
 async function fetchPingRecords(uuid, hours = 1) {
   const res = await fetch(`${API_BASE}/api/records/ping?uuid=${encodeURIComponent(uuid)}&hours=${hours}`, { cache: "no-store" });
   const json = await res.json();
@@ -189,7 +238,19 @@ async function fetchLoadRecords(uuid, hours = 4) {
   return { records: Array.isArray(json.data?.records) ? json.data.records : [] };
 }
 
-/* 批量刷新首页卡片三网 Ping 摘要 */
+function summarizePing(data) {
+  const tasks = data.tasks || [];
+  const records = data.records || [];
+  return tasks.slice(0, 3).map((t) => {
+    const list = records.filter((r) => r.task_id === t.id);
+    const valid = list.filter((r) => Number(r.value) >= 0);
+    const latest = valid.length ? Number(valid[valid.length - 1].value) : null;
+    const loss = list.length ? (list.filter((r) => Number(r.value) < 0).length / list.length) * 100 : 0;
+    const tail = list.slice(-10).map((r) => Number(r.value));
+    return { id: t.id, name: t.name, latest, loss, tail };
+  });
+}
+
 async function refreshAllCardPings() {
   for (const n of state.nodes) {
     if (!n.uuid) continue;
@@ -201,53 +262,56 @@ async function refreshAllCardPings() {
   renderSquad();
 }
 
-function summarizePing(data) {
-  const tasks = data.tasks || [];
-  const records = data.records || [];
-  return tasks.slice(0, 3).map((t) => {
-    const list = records.filter((r) => r.task_id === t.id);
-    const valid = list.filter((r) => Number(r.value) >= 0);
-    const latest = valid.length ? Number(valid[valid.length - 1].value) : null;
-    const avg = valid.length ? valid.reduce((s, r) => s + Number(r.value), 0) / valid.length : null;
-    const loss = list.length ? (list.filter((r) => Number(r.value) < 0).length / list.length) * 100 : 0;
-    const tail = list.slice(-10).map((r) => Number(r.value));
-    return { id: t.id, name: t.name, latest, avg, loss, tail };
-  });
+function renderExpiryBanner() {
+  const banner = document.getElementById("expiry-banner");
+  const urgentList = state.nodes
+    .map((n) => ({ n, days: getRemainDays(n.expired_at) }))
+    .filter((x) => x.days !== null && x.days <= 10)
+    .sort((a, b) => a.days - b.days);
+
+  if (!urgentList.length) {
+    banner.classList.remove("show");
+    return;
+  }
+  banner.classList.add("show");
+  document.getElementById("expiry-count").textContent = `⚠️ ${urgentList.length} 台 10 天内到期`;
+  document.getElementById("expiry-names").textContent = urgentList
+    .map((x) => `${x.n.name}（${x.days <= 0 ? "已过期" : `剩 ${x.days} 天`}）`)
+    .join(" · ");
 }
 
 function renderTabs() {
-  const order = ["亚洲节点", "欧洲节点", "美洲节点", "其他赛区"];
   const counts = { ALL: state.nodes.length };
   for (const n of state.nodes) {
-    const b = regionBucket(n.region);
-    counts[b] = (counts[b] || 0) + 1;
+    const code = extractRegionCode(n.region);
+    counts[code] = (counts[code] || 0) + 1;
   }
-  const tabs = ["ALL", ...order.filter((k) => counts[k] > 0)];
+  const codes = Object.keys(counts).filter((k) => k !== "ALL").sort((a, b) => counts[b] - counts[a]);
+  const tabs = ["ALL", ...codes];
   document.getElementById("region-tabs").innerHTML = tabs.map((t) => `
     <button class="tab ${state.region === t ? "active" : ""}" data-region="${esc(t)}">
-      ${t === "ALL" ? "全部节点" : esc(t)} (${counts[t] || 0})
+      ${t === "ALL" ? "全部赛区" : esc(fmtRegionLabel(t))} (${counts[t] || 0})
     </button>
   `).join("");
 }
 
 function renderKpi(list) {
   const onlineCount = list.filter((n) => isNodeOnline(n.uuid)).length;
-  let totalUpSpeed = 0, totalDownSpeed = 0, totalMem = 0, usedMem = 0, totalTraffic = 0;
+  let totalUp = 0, totalDown = 0, totalMem = 0, usedMem = 0, totalTraffic = 0;
   for (const n of list) {
     const live = state.liveMap[n.uuid];
     const m = getMemInfo(n, live);
     const t = getTrafficInfo(n, live);
     totalMem += m.total;
     usedMem += m.used;
-    totalUpSpeed += Number(live?.network?.up ?? 0);
-    totalDownSpeed += Number(live?.network?.down ?? 0);
+    totalUp += Number(live?.network?.up ?? 0);
+    totalDown += Number(live?.network?.down ?? 0);
     totalTraffic += t.used;
   }
-
   document.getElementById("kpi-grid").innerHTML = `
-    <div class="kpi"><div class="label">在线节点</div><div class="val" style="color:var(--ok)">${onlineCount} / ${list.length}</div><div class="sub">实时 WS 同步</div></div>
-    <div class="kpi"><div class="label">实时总上行</div><div class="val">${fmtSpeed(totalUpSpeed)}</div><div class="sub">当前筛选节点</div></div>
-    <div class="kpi"><div class="label">实时总下行</div><div class="val">${fmtSpeed(totalDownSpeed)}</div><div class="sub">当前筛选节点</div></div>
+    <div class="kpi"><div class="label">首发在线</div><div class="val" style="color:var(--ok)">${onlineCount} / ${list.length}</div><div class="sub">实时 WS 同步</div></div>
+    <div class="kpi"><div class="label">实时总上行</div><div class="val">${fmtSpeed(totalUp)}</div><div class="sub">当前赛区</div></div>
+    <div class="kpi"><div class="label">实时总下行</div><div class="val">${fmtSpeed(totalDown)}</div><div class="sub">当前赛区</div></div>
     <div class="kpi"><div class="label">内存使用</div><div class="val">${fmtBytes(usedMem)}</div><div class="sub">总量 ${fmtBytes(totalMem)}</div></div>
     <div class="kpi"><div class="label">累计已用流量</div><div class="val">${fmtBytes(totalTraffic)}</div><div class="sub">上下行合计</div></div>
   `;
@@ -256,10 +320,12 @@ function renderKpi(list) {
 function filteredNodes() {
   const q = state.search.trim().toLowerCase();
   const list = state.nodes.filter((n) => {
-    if (state.region !== "ALL" && regionBucket(n.region) !== state.region) return false;
+    if (state.region !== "ALL" && extractRegionCode(n.region) !== state.region) return false;
     const online = isNodeOnline(n.uuid);
+    const days = getRemainDays(n.expired_at);
     if (state.status === "online" && !online) return false;
     if (state.status === "offline" && online) return false;
+    if (state.status === "expiring" && !(days !== null && days <= 10)) return false;
     if (q) {
       const hay = `${n.name || ""} ${n.region || ""} ${n.cpu_name || ""} ${n.os || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -269,9 +335,11 @@ function filteredNodes() {
 
   list.sort((a, b) => {
     if (state.sort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
-    if (state.sort === "mem") return (Number(b.mem_total) || 0) - (Number(a.mem_total) || 0);
     if (state.sort === "cpu") return getCpuPct(state.liveMap[b.uuid]) - getCpuPct(state.liveMap[a.uuid]);
-    return Number(isNodeOnline(b.uuid)) - Number(isNodeOnline(a.uuid));
+    if (state.sort === "online") return Number(isNodeOnline(b.uuid)) - Number(isNodeOnline(a.uuid));
+    const da = getRemainDays(a.expired_at);
+    const db = getRemainDays(b.expired_at);
+    return (da === null ? 999999 : da) - (db === null ? 999999 : db);
   });
   return list;
 }
@@ -301,15 +369,24 @@ function renderSquad() {
     const traf = getTrafficInfo(n, live);
     const tcp = Number(live?.connections?.tcp ?? 0);
     const udp = Number(live?.connections?.udp ?? 0);
-    const remainDays = fmtRemainDays(n.expired_at);
-    const priceText = n.price ? `${esc(n.currency || "¥")}${n.price}/${fmtCycle(n.billing_cycle)}` : "未设价格";
-    const expireText = remainDays === null ? "长期/未填" : (remainDays >= 0 ? `剩 ${remainDays} 天` : `已过期 ${Math.abs(remainDays)} 天`);
+    const days = getRemainDays(n.expired_at);
+    const ovr = calcOvr(n, live);
 
+    let dueClass = "";
+    let dueText = "长期";
+    if (days !== null) {
+      if (days <= 0) { dueClass = "urgent"; dueText = `已过期 ${Math.abs(days)}天`; }
+      else if (days <= 10) { dueClass = "urgent"; dueText = `剩 ${days}天`; }
+      else if (days <= 30) { dueClass = "soon"; dueText = `剩 ${days}天`; }
+      else { dueText = `剩 ${days}天`; }
+    }
+
+    const priceText = n.price ? `${esc(n.currency || "¥")}${n.price}/${fmtCycle(n.billing_cycle)}` : "未设价格";
     const pings = state.pingPreview[n.uuid] || [];
     const pingHtml = pings.length
       ? pings.map((p) => {
           const ms = p.latest !== null ? `${p.latest.toFixed(0)} ms` : "--";
-          const lossCls = p.loss >= 5 ? "var(--bad)" : p.loss > 0 ? "var(--warn)" : "var(--ok)";
+          const lossColor = p.loss >= 5 ? "var(--bad)" : p.loss > 0 ? "var(--warn)" : "var(--ok)";
           const blocks = Array.from({ length: 10 }, (_, idx) => {
             const v = p.tail[idx];
             if (v === undefined) return `<i></i>`;
@@ -321,7 +398,7 @@ function renderSquad() {
             <div class="ping-row">
               <div class="ping-name">${esc(p.name)}</div>
               <div class="ping-ms">${ms}</div>
-              <div class="ping-loss" style="color:${lossCls}">${p.loss.toFixed(1)}%</div>
+              <div class="ping-loss" style="color:${lossColor}">${p.loss.toFixed(1)}%</div>
               <div class="blocks">${blocks}</div>
             </div>
           `;
@@ -332,13 +409,26 @@ function renderSquad() {
     const trafBlocks = Array.from({ length: 20 }, (_, i) => `<i class="${i < trafBlocksOn ? "on" : ""}"></i>`).join("");
 
     return `
-      <article class="node-card ${online ? "online" : "offline"}" data-uuid="${esc(n.uuid)}">
+      <article class="node-card ${online ? "online" : "offline"} ${dueClass === "urgent" ? "expiring" : ""}" data-uuid="${esc(n.uuid)}">
         <div class="nc-head">
           <div class="nc-title-wrap">
-            <span class="nc-region">${esc(n.region || "NA")}</span>
+            <span class="ovr-badge">${ovr}</span>
+            <span class="nc-region">${esc(extractRegionCode(n.region))}</span>
             <span class="nc-name">${esc(n.name || "未命名")}</span>
           </div>
-          <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
+          <div class="nc-badges">
+            <span class="due-tag ${dueClass}">${esc(dueText)}</span>
+            <span class="nc-status ${online ? "" : "off"}">${online ? `在线 ${fmtUptime(live.uptime)}` : "离线"}</span>
+          </div>
+        </div>
+
+        <div class="pitch-strip">
+          <div class="pitch-left">
+            ${miniJerseySvg()}
+            <span class="pitch-pos">${positionTag(n)}</span>
+            <span class="pitch-cpu">${esc(n.cpu_name || "未知引擎")}</span>
+          </div>
+          <span style="color:var(--muted);flex-shrink:0;">${n.cpu_cores || 0}C</span>
         </div>
 
         <div class="res-grid">
@@ -379,17 +469,44 @@ function renderSquad() {
         <div class="ping-list">${pingHtml}</div>
 
         <div class="nc-foot">
-          <span>${n.cpu_cores || 0}C · ${fmtBytes(n.mem_total)} · ${fmtBytes(n.disk_total)}</span>
-          <span><b>${expireText}</b> · ${priceText}</span>
+          <span>${fmtBytes(n.mem_total)} · ${fmtBytes(n.disk_total)}</span>
+          <span><b>${esc(dueText)}</b> · ${priceText}</span>
         </div>
       </article>
     `;
   }).join("");
 }
 
-/* 原生 SVG 折线图生成器 */
+/* 路由切换：全屏详情页 <-> 首页 */
+function navigateToDetail(uuid, push = true) {
+  state.detail.uuid = uuid;
+  if (push) location.hash = `#/node/${encodeURIComponent(uuid)}`;
+  document.getElementById("home-view").classList.add("hidden");
+  document.getElementById("detail-view").classList.add("active");
+  window.scrollTo({ top: 0, behavior: "instant" });
+  updateDetailHeader();
+  loadAndRenderDetail();
+}
+
+function navigateHome(push = true) {
+  state.detail.uuid = null;
+  if (push && location.hash) history.pushState(null, "", location.pathname + location.search);
+  document.getElementById("detail-view").classList.remove("active");
+  document.getElementById("home-view").classList.remove("hidden");
+}
+
+function updateDetailHeader() {
+  const node = state.nodes.find((n) => n.uuid === state.detail.uuid);
+  if (!node) return;
+  const online = isNodeOnline(node.uuid);
+  const days = getRemainDays(node.expired_at);
+  document.getElementById("detail-title").textContent = `${node.name || "节点"} (${online ? "在线" : "离线"})`;
+  document.getElementById("detail-meta").textContent =
+    `${fmtRegionLabel(node.region)} · ${node.cpu_cores || 0} vCPU · ${fmtBytes(node.mem_total)} 内存 · ${days !== null ? `剩 ${days} 天` : "长期"} · ${node.os || "-"}`;
+}
+
 function buildLineChartSvg(seriesList, unit = "", minZero = true) {
-  const W = 900, H = 200, padL = 52, padR = 16, padT = 16, padB = 26;
+  const W = 900, H = 205, padL = 54, padR = 16, padT = 16, padB = 26;
   const allVals = seriesList.flatMap((s) => s.points.map((p) => p.y)).filter((v) => v !== null && !Number.isNaN(v));
   if (!allVals.length) {
     return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}"><text x="50%" y="50%" text-anchor="middle" fill="#8e99ab" font-size="13">暂无该时段数据</text></svg>`;
@@ -403,7 +520,7 @@ function buildLineChartSvg(seriesList, unit = "", minZero = true) {
     const val = minY + rangeY * t;
     const y = padT + (H - padT - padB) * (1 - t);
     return `
-      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.06)" />
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.18)" />
       <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#8e99ab" font-size="10">${val.toFixed(val >= 100 ? 0 : 1)}${unit}</text>
     `;
   }).join("");
@@ -418,8 +535,7 @@ function buildLineChartSvg(seriesList, unit = "", minZero = true) {
       })
       .filter(Boolean)
       .join(" ");
-    if (!pts) return "";
-    return `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts}" />`;
+    return pts ? `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts}" />` : "";
   }).join("");
 
   const firstTime = seriesList[0]?.points?.[0]?.t || "";
@@ -441,25 +557,12 @@ function fmtShortTime(ts) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-async function openDetail(uuid) {
-  state.detail.uuid = uuid;
-  document.getElementById("detail-modal").classList.add("open");
-  await loadAndRenderDetail();
-}
-
 async function loadAndRenderDetail() {
   const { uuid, hours } = state.detail;
   const node = state.nodes.find((n) => n.uuid === uuid);
   if (!node) return;
-  const live = state.liveMap[uuid];
-
-  document.getElementById("modal-title").textContent = `${node.name || "节点"} (${isNodeOnline(uuid) ? "在线" : "离线"})`;
-  document.getElementById("modal-meta").textContent =
-    `${node.region || "-"} · ${node.cpu_cores || 0} vCPU · ${fmtBytes(node.mem_total)} 内存 · ${node.os || "-"} · ${node.virtualization || "-"}`;
-
-  const body = document.getElementById("modal-body");
+  const body = document.getElementById("detail-body");
   body.innerHTML = `<div class="empty">正在拉取最近 ${hours} 小时历史数据...</div>`;
-
   const [loadData, pingData] = await Promise.all([
     fetchLoadRecords(uuid, hours),
     fetchPingRecords(uuid, hours),
@@ -472,9 +575,9 @@ async function loadAndRenderDetail() {
 function renderDetailTab() {
   const { uuid, tab, hours, loadData, pingData } = state.detail;
   const node = state.nodes.find((n) => n.uuid === uuid);
-  const live = state.liveMap[uuid];
-  const body = document.getElementById("modal-body");
   if (!node) return;
+  const live = state.liveMap[uuid];
+  const body = document.getElementById("detail-body");
 
   if (tab === "load") {
     const recs = loadData?.records || [];
@@ -482,7 +585,7 @@ function renderDetailTab() {
     const mem = getMemInfo(node, live);
     const disk = getDiskInfo(node, live);
     const traf = getTrafficInfo(node, live);
-    const remainDays = fmtRemainDays(node.expired_at);
+    const days = getRemainDays(node.expired_at);
 
     const cpuPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.cpu ?? 0) }));
     const memPts = recs.map((r) => ({
@@ -497,40 +600,31 @@ function renderDetailTab() {
         <div class="d-kpi"><small>CPU 使用率</small><strong>${cpu.toFixed(2)}%</strong></div>
         <div class="d-kpi"><small>内存使用</small><strong>${fmtBytes(mem.used)} / ${fmtBytes(mem.total)}</strong></div>
         <div class="d-kpi"><small>磁盘使用</small><strong>${fmtBytes(disk.used)} / ${fmtBytes(disk.total)}</strong></div>
-        <div class="d-kpi"><small>运行时长</small><strong>${fmtUptime(live?.uptime)}</strong></div>
+        <div class="d-kpi"><small>到期剩余</small><strong style="color:${days !== null && days <= 10 ? "var(--bad)" : "var(--accent)"}">${days === null ? "长期" : `${days} 天`}</strong></div>
       </div>
-
       <div class="chart-box">
         <div class="chart-title"><span>CPU & 内存趋势（近 ${hours} 小时）</span></div>
         ${buildLineChartSvg([
           { name: "CPU", color: "#38bdf8", points: cpuPts },
           { name: "内存", color: "#a855f7", points: memPts },
         ], "%")}
-        <div class="legend">
-          <span><i style="background:#38bdf8"></i>CPU (%)</span>
-          <span><i style="background:#a855f7"></i>内存 (%)</span>
-        </div>
+        <div class="legend"><span><i style="background:#38bdf8"></i>CPU (%)</span><span><i style="background:#a855f7"></i>内存 (%)</span></div>
       </div>
-
       <div class="chart-box">
-        <div class="chart-title"><span>实时网速趋势（KB/s）</span></div>
+        <div class="chart-title"><span>网速趋势（KB/s）</span></div>
         ${buildLineChartSvg([
           { name: "上行", color: "#22c55e", points: netUpPts },
           { name: "下行", color: "#f59e0b", points: netDownPts },
         ], "K")}
-        <div class="legend">
-          <span><i style="background:#22c55e"></i>上行</span>
-          <span><i style="background:#f59e0b"></i>下行</span>
-        </div>
+        <div class="legend"><span><i style="background:#22c55e"></i>上行</span><span><i style="background:#f59e0b"></i>下行</span></div>
       </div>
-
       <div class="d-grid-2">
         <div class="chart-box" style="margin:0;">
           <div class="chart-title"><span>流量与续费</span></div>
           <table class="info-table">
             <tr><td>已用流量</td><td>${fmtBytes(traf.used)}</td></tr>
             <tr><td>流量限额</td><td>${traf.limit > 0 ? fmtBytes(traf.limit) : "不限"}</td></tr>
-            <tr><td>到期剩余</td><td>${remainDays === null ? "未设置" : remainDays + " 天"}</td></tr>
+            <tr><td>到期天数</td><td>${days === null ? "未设置" : `${days} 天`}</td></tr>
             <tr><td>续费价格</td><td>${node.price ? `${esc(node.currency || "¥")}${node.price} / ${fmtCycle(node.billing_cycle)}` : "未设置"}</td></tr>
           </table>
         </div>
@@ -557,14 +651,10 @@ function renderDetailTab() {
       const avg = valid.length ? valid.reduce((s, r) => s + Number(r.value), 0) / valid.length : 0;
       const loss = list.length ? (list.filter((r) => Number(r.value) < 0).length / list.length) * 100 : 0;
       return {
-        name: t.name,
-        color: COLORS[idx % COLORS.length],
-        avg,
-        loss,
+        name: t.name, color: COLORS[idx % COLORS.length], avg, loss,
         points: list.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.value) >= 0 ? Number(r.value) : null })),
       };
     });
-
     const overallAvg = stats.length ? stats.reduce((s, x) => s + x.avg, 0) / stats.length : 0;
     const overallLoss = stats.length ? stats.reduce((s, x) => s + x.loss, 0) / stats.length : 0;
     const maxLoss = stats.length ? Math.max(...stats.map((x) => x.loss)) : 0;
@@ -576,7 +666,6 @@ function renderDetailTab() {
         <div class="d-kpi"><small>平均丢包</small><strong style="color:${overallLoss > 0 ? "var(--warn)" : "var(--ok)"}">${overallLoss.toFixed(2)}%</strong></div>
         <div class="d-kpi"><small>最高单线丢包</small><strong style="color:${maxLoss >= 5 ? "var(--bad)" : "var(--ok)"}">${maxLoss.toFixed(2)}%</strong></div>
       </div>
-
       <div class="chart-box">
         <div class="chart-title"><span>三网 RTT 延迟趋势（近 ${hours} 小时）</span></div>
         ${buildLineChartSvg(stats.map((s) => ({ name: s.name, color: s.color, points: s.points })), "ms")}
@@ -584,7 +673,6 @@ function renderDetailTab() {
           ${stats.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}（均 ${s.avg.toFixed(1)}ms / 丢 ${s.loss.toFixed(2)}%）</span>`).join("")}
         </div>
       </div>
-
       <div class="chart-box" style="margin:0;">
         <div class="chart-title"><span>线路明细（RTT & 丢包率）</span></div>
         <table class="info-table">
@@ -600,36 +688,86 @@ function renderDetailTab() {
     return;
   }
 
-  if (tab === "traffic") {
-    const recs = loadData?.records || [];
-    const traf = getTrafficInfo(node, live);
-    const upPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_up ?? 0) / 1e9 }));
-    const downPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_down ?? 0) / 1e9 }));
+  const recs = loadData?.records || [];
+  const traf = getTrafficInfo(node, live);
+  const upPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_up ?? 0) / 1e9 }));
+  const downPts = recs.map((r) => ({ t: fmtShortTime(r.time), y: Number(r.net_total_down ?? 0) / 1e9 }));
+  body.innerHTML = `
+    <div class="d-kpis">
+      <div class="d-kpi"><small>累计上行</small><strong>${fmtBytes(traf.up)}</strong></div>
+      <div class="d-kpi"><small>累计下行</small><strong>${fmtBytes(traf.down)}</strong></div>
+      <div class="d-kpi"><small>合计已用</small><strong>${fmtBytes(traf.used)}</strong></div>
+      <div class="d-kpi"><small>限额占比</small><strong>${traf.limit > 0 ? traf.pct.toFixed(2) + "%" : "不限"}</strong></div>
+    </div>
+    <div class="chart-box" style="margin:0;">
+      <div class="chart-title"><span>累计流量趋势（GB，近 ${hours} 小时）</span></div>
+      ${buildLineChartSvg([
+        { name: "上行", color: "#22c55e", points: upPts },
+        { name: "下行", color: "#38bdf8", points: downPts },
+      ], "G")}
+      <div class="legend"><span><i style="background:#22c55e"></i>累计上行</span><span><i style="background:#38bdf8"></i>累计下行</span></div>
+    </div>
+  `;
+}
 
-    body.innerHTML = `
-      <div class="d-kpis">
-        <div class="d-kpi"><small>累计上行</small><strong>${fmtBytes(traf.up)}</strong></div>
-        <div class="d-kpi"><small>累计下行</small><strong>${fmtBytes(traf.down)}</strong></div>
-        <div class="d-kpi"><small>合计已用</small><strong>${fmtBytes(traf.used)}</strong></div>
-        <div class="d-kpi"><small>限额占比</small><strong>${traf.limit > 0 ? traf.pct.toFixed(2) + "%" : "不限"}</strong></div>
-      </div>
+/* 手机左边缘向右滑动返回首页 */
+function bindSwipeBack() {
+  const indicator = document.getElementById("swipe-indicator");
+  let startX = 0, startY = 0, tracking = false;
 
-      <div class="chart-box" style="margin:0;">
-        <div class="chart-title"><span>累计流量趋势（GB，近 ${hours} 小时）</span></div>
-        ${buildLineChartSvg([
-          { name: "上行", color: "#22c55e", points: upPts },
-          { name: "下行", color: "#38bdf8", points: downPts },
-        ], "G")}
-        <div class="legend">
-          <span><i style="background:#22c55e"></i>累计上行</span>
-          <span><i style="background:#38bdf8"></i>累计下行</span>
-        </div>
-      </div>
-    `;
-  }
+  window.addEventListener("touchstart", (e) => {
+    if (!state.detail.uuid || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (t.clientX <= 28) {
+      startX = t.clientX;
+      startY = t.clientY;
+      tracking = true;
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchmove", (e) => {
+    if (!tracking) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = Math.abs(t.clientY - startY);
+    if (dy > 60) { tracking = false; indicator.style.transform = "translate(-100%, -50%)"; return; }
+    if (dx > 0) {
+      const clamped = Math.min(dx, 90);
+      indicator.style.transform = `translate(${clamped - 42}px, -50%)`;
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchend", (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = (e.changedTouches[0]?.clientX || 0) - startX;
+    indicator.style.transform = "translate(-100%, -50%)";
+    if (dx >= 75) navigateHome(true);
+  });
+}
+
+function setStatusFilter(nextStatus) {
+  state.status = nextStatus;
+  document.querySelectorAll("#status-filters .chip").forEach((c) => {
+    c.classList.toggle("active", c.dataset.status === nextStatus);
+  });
+  renderSquad();
 }
 
 function bindEvents() {
+  document.getElementById("btn-theme").onclick = () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    applyTheme();
+  };
+
+  document.getElementById("expiry-banner").onclick = () => {
+    state.region = "ALL";
+    state.sort = "due";
+    document.getElementById("sort-select").value = "due";
+    renderTabs();
+    setStatusFilter("expiring");
+  };
+
   document.getElementById("region-tabs").onclick = (e) => {
     const btn = e.target.closest("[data-region]");
     if (!btn) return;
@@ -640,10 +778,7 @@ function bindEvents() {
 
   document.getElementById("status-filters").onclick = (e) => {
     const btn = e.target.closest("[data-status]");
-    if (!btn) return;
-    state.status = btn.dataset.status;
-    document.querySelectorAll("#status-filters .chip").forEach((c) => c.classList.toggle("active", c === btn));
-    renderSquad();
+    if (btn) setStatusFilter(btn.dataset.status);
   };
 
   document.getElementById("search-input").oninput = (e) => {
@@ -658,8 +793,16 @@ function bindEvents() {
 
   document.getElementById("squad-grid").onclick = (e) => {
     const card = e.target.closest("[data-uuid]");
-    if (card) openDetail(card.dataset.uuid);
+    if (card) navigateToDetail(card.dataset.uuid, true);
   };
+
+  document.getElementById("btn-back").onclick = () => navigateHome(true);
+
+  window.addEventListener("popstate", () => {
+    const m = location.hash.match(/^#\/node\/(.+)$/);
+    if (m) navigateToDetail(decodeURIComponent(m[1]), false);
+    else navigateHome(false);
+  });
 
   document.getElementById("detail-tabs").onclick = (e) => {
     const btn = e.target.closest("[data-tab]");
@@ -677,23 +820,25 @@ function bindEvents() {
     await loadAndRenderDetail();
   };
 
-  document.getElementById("btn-refresh").onclick = async () => {
-    await boot();
-  };
-
-  document.getElementById("modal-close").onclick = () => document.getElementById("detail-modal").classList.remove("open");
-  document.getElementById("detail-modal").onclick = (e) => {
-    if (e.target.id === "detail-modal") e.currentTarget.classList.remove("open");
-  };
+  document.getElementById("btn-refresh").onclick = () => boot();
+  bindSwipeBack();
 }
 
 async function boot() {
+  applyTheme();
   try {
     state.nodes = await fetchNodes();
+    renderExpiryBanner();
     renderTabs();
     renderSquad();
     connectWs();
     refreshAllCardPings();
+
+    const m = location.hash.match(/^#\/node\/(.+)$/);
+    if (m) {
+      const uuid = decodeURIComponent(m[1]);
+      if (state.nodes.some((n) => n.uuid === uuid)) navigateToDetail(uuid, false);
+    }
   } catch (err) {
     setWsStatus("off", `加载失败：${err.message || err}`);
     document.getElementById("squad-grid").innerHTML = `<div class="empty">加载失败：${esc(err.message || err)}</div>`;
