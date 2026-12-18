@@ -45,16 +45,19 @@ function fmtBytes(bytes) {
   return (n / Math.pow(k, i)).toFixed(2) + " " + units[i];
 }
 
+function getNodeId(n, idx) {
+  return String(n.uuid ?? n.id ?? n.name ?? idx);
+}
+
 function isNodeOnline(n) {
   if (typeof n.online === "boolean") return n.online;
   if (typeof n.is_online === "boolean") return n.is_online;
   if (n.status === "online" || n.status === "up") return true;
   if (n.status === "offline" || n.status === "down") return false;
-  // 若接口没给在线布尔值，按最近更新时间粗判（120秒内视为在线）
   const ts = n.updated_at || n.last_active || n.timestamp;
   if (ts) {
     const t = typeof ts === "number" ? (ts > 1e12 ? ts : ts * 1000) : Date.parse(ts);
-    if (!Number.isNaN(t)) return Date.now() - t < 120000;
+    if (!Number.isNaN(t)) return Date.now() - t < 180000;
   }
   return false;
 }
@@ -68,30 +71,45 @@ function calcOvr(n) {
 
 function regionBucket(region = "") {
   const r = String(region).toUpperCase();
-  if (/(JP|HK|SG|TW|KR|CN|MY|IN|TH|VN|ASIA)/.test(r)) return "亚洲节点";
-  if (/(US|CA|BR|MX|AR|NA|SA|AMER)/.test(r)) return "美洲节点";
-  if (/(DE|GB|UK|FR|NL|IT|ES|SE|FI|EU)/.test(r)) return "欧洲节点";
-  return r || "其他赛区";
+  if (/(JP|HK|SG|TW|KR|CN|MY|IN|TH|VN|ASIA|日本|香港|新加坡|台湾|韩国|中国)/.test(r)) return "亚洲节点";
+  if (/(US|CA|BR|MX|AR|NA|SA|AMER|美国|加拿大|巴西)/.test(r)) return "美洲节点";
+  if (/(DE|GB|UK|FR|NL|IT|ES|SE|FI|CH|EU|德国|英国|法国|荷兰|瑞士)/.test(r)) return "欧洲节点";
+  return "其他赛区";
 }
 
 function getNodePref(id) {
   return state.prefs[id] || {};
 }
 
+function jerseySvg(accent = "#f59e0b") {
+  return `
+    <svg class="jersey-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <path d="M36 18 L48 12 L60 20 L72 12 L84 18 L106 34 L94 54 L84 46 L84 106 L36 106 L36 46 L26 54 L14 34 Z"
+            fill="rgba(15,23,42,0.72)" stroke="${esc(accent)}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M48 12 L60 26 L72 12" stroke="rgba(255,255,255,0.65)" stroke-width="2.5" fill="none"/>
+      <circle cx="60" cy="60" r="12" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+    </svg>
+  `;
+}
+
 async function fetchNodes() {
   const res = await fetch(`${API_BASE}/api/nodes`, { cache: "no-store" });
   const json = await res.json();
   if (json.status !== "success") throw new Error(json.message || "接口返回失败");
-  return Array.isArray(json.data) ? json.data : [];
+  const list = Array.isArray(json.data) ? json.data : [];
+  if (list.length) console.log("[FootballMonitor] 示例节点字段:", list[0]);
+  return list;
 }
 
 function renderTabs() {
+  const order = ["亚洲节点", "欧洲节点", "美洲节点", "其他赛区"];
   const counts = { ALL: state.nodes.length };
   for (const n of state.nodes) {
     const b = regionBucket(n.region);
     counts[b] = (counts[b] || 0) + 1;
   }
-  const tabs = ["ALL", ...Object.keys(counts).filter((k) => k !== "ALL")];
+  const activeBuckets = order.filter((b) => counts[b] > 0);
+  const tabs = ["ALL", ...activeBuckets];
   const el = document.getElementById("region-tabs");
   el.innerHTML = tabs.map((t) => `
     <button class="tab ${state.region === t ? "active" : ""}" data-region="${esc(t)}">
@@ -106,7 +124,10 @@ function renderKpi(list) {
   const avgOvr = total ? Math.round(list.reduce((s, n) => s + calcOvr(n), 0) / total) : 0;
   const memTotal = list.reduce((s, n) => s + (Number(n.mem_total) || 0), 0);
   const diskTotal = list.reduce((s, n) => s + (Number(n.disk_total) || 0), 0);
-  const budgetTotal = list.reduce((s, n) => s + (Number(getNodePref(n.uuid || n.id || n.name).price) || 0), 0);
+  const budgetTotal = list.reduce(
+    (s, n, i) => s + (Number(getNodePref(getNodeId(n, i)).price) || 0),
+    0
+  );
 
   document.getElementById("kpi-grid").innerHTML = `
     <div class="kpi"><div class="label">在线节点</div><div class="val">${online} / ${total}</div><div class="sub">首发阵容出勤</div></div>
@@ -119,7 +140,7 @@ function renderKpi(list) {
 
 function filteredNodes() {
   const q = state.search.trim().toLowerCase();
-  let list = state.nodes.filter((n) => {
+  const list = state.nodes.filter((n) => {
     if (state.region !== "ALL" && regionBucket(n.region) !== state.region) return false;
     const online = isNodeOnline(n);
     if (state.status === "online" && !online) return false;
@@ -151,7 +172,7 @@ function renderSquad() {
   }
 
   grid.innerHTML = list.map((n, idx) => {
-    const id = String(n.uuid ?? n.id ?? n.name ?? idx);
+    const id = getNodeId(n, idx);
     const pref = getNodePref(id);
     const online = isNodeOnline(n);
     const ovr = calcOvr(n);
@@ -159,9 +180,10 @@ function renderSquad() {
     const cores = Number(n.cpu_cores) || 0;
     const region = esc(n.region || "N/A");
     const name = esc(n.name || "未命名");
-    const avatarHtml = pref.avatar
-      ? `<img class="fut-avatar" src="${esc(pref.avatar)}" alt="${name}" onerror="this.style.display='none'" />`
-      : `<div class="fut-avatar-fallback">${name.slice(0, 2)}</div>`;
+
+    const stageHtml = pref.avatar
+      ? `<img class="fut-avatar" src="${esc(pref.avatar)}" alt="${name}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{innerHTML:${JSON.stringify(jerseySvg())}}))" />`
+      : jerseySvg();
 
     const ct = pref.ct || "--";
     const cu = pref.cu || "--";
@@ -181,7 +203,9 @@ function renderSquad() {
               <span class="fut-tag">${cores}C</span>
             </div>
           </div>
-          ${avatarHtml}
+
+          <div class="fut-stage">${stageHtml}</div>
+
           <div class="fut-bottom">
             <div class="fut-name">${name}</div>
             <div class="fut-stats">
@@ -193,7 +217,7 @@ function renderSquad() {
         </div>
 
         <div class="metrics">
-          <div class="metric-row"><span>引擎</span><strong>${esc((n.cpu_name || "未知").slice(0, 24))}</strong></div>
+          <div class="metric-row"><span>引擎</span><strong>${esc(n.cpu_name || "未知")}</strong></div>
           <div class="ping-grid">
             <div class="ping-box"><span>电信</span><b>${esc(ct)}</b></div>
             <div class="ping-box"><span>联通</span><b>${esc(cu)}</b></div>
@@ -216,7 +240,7 @@ function renderSquad() {
 }
 
 function openDetail(id) {
-  const n = state.nodes.find((x, i) => String(x.uuid ?? x.id ?? x.name ?? i) === id);
+  const n = state.nodes.find((x, i) => getNodeId(x, i) === id);
   if (!n) return;
   const pref = getNodePref(id);
   const modal = document.getElementById("detail-modal");
@@ -312,10 +336,10 @@ function bindEvents() {
     const nextIdx = (SKINS.findIndex((s) => s.id === state.prefs.__bulkSkin) + 1) % SKINS.length;
     const chosen = SKINS[nextIdx].id;
     state.prefs.__bulkSkin = chosen;
-    for (const [i, n] of state.nodes.entries()) {
-      const id = String(n.uuid ?? n.id ?? n.name ?? i);
+    state.nodes.forEach((n, i) => {
+      const id = getNodeId(n, i);
       state.prefs[id] = { ...(state.prefs[id] || {}), skin: chosen };
-    }
+    });
     savePrefs();
     renderSquad();
   };
